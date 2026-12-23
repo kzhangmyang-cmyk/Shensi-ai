@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import errno
-import fcntl
 import hashlib
 import os
 from pathlib import Path
+
+from .platform_compat import chmod_if_posix, fchmod_if_supported, lock_file, unlock_file
 
 
 class ProfileLeaseBusy(RuntimeError):
@@ -22,7 +23,7 @@ class ProfileLease:
         if descriptor < 0:
             return
         try:
-            fcntl.flock(descriptor, fcntl.LOCK_UN)
+            unlock_file(descriptor)
         finally:
             os.close(descriptor)
 
@@ -40,7 +41,7 @@ def acquire_profile_lease(profile: Path, lease_root: Path) -> ProfileLease:
     lease_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     if lease_directory.is_symlink() or not lease_directory.is_dir():
         raise RuntimeError("invalid_profile_lease_directory")
-    os.chmod(lease_directory, 0o700)
+    chmod_if_posix(lease_directory, 0o700)
     key = hashlib.sha256(os.fsencode(str(canonical_profile))).hexdigest()
     lock_path = lease_directory / f"{key}.lock"
     flags = os.O_CREAT | os.O_RDWR
@@ -48,8 +49,8 @@ def acquire_profile_lease(profile: Path, lease_root: Path) -> ProfileLease:
         flags |= os.O_NOFOLLOW
     descriptor = os.open(lock_path, flags, 0o600)
     try:
-        os.fchmod(descriptor, 0o600)
-        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fchmod_if_supported(descriptor, 0o600)
+        lock_file(descriptor, blocking=False)
     except OSError as error:
         os.close(descriptor)
         if error.errno in {errno.EACCES, errno.EAGAIN}:

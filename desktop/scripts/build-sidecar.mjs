@@ -69,6 +69,11 @@ async function collectFiles(root) {
   return files;
 }
 
+const isWindows = process.platform === "win32";
+const sidecarBinaryName = isWindows ? "shensi-sidecar.exe" : "shensi-sidecar";
+const nodeBinaryName = isWindows ? "node.exe" : "node";
+const toPosix = (value) => value.split(path.sep).join("/");
+
 async function validateStagedRuntime() {
   const internal = path.join(sidecarStage, "_internal");
   const requiredFiles = [
@@ -76,29 +81,32 @@ async function validateStagedRuntime() {
     path.join(internal, "shensi_adapter", "vendor", "douyin_spider", "utils", "mstoken_common_profile.json"),
     path.join(internal, "libs", "stealth.min.js"),
     path.join(internal, "libs", "douyin.js"),
-    path.join(internal, "playwright", "driver", "node"),
+    path.join(internal, "playwright", "driver", nodeBinaryName),
     path.join(internal, "playwright", "driver", "package", "package.json"),
     path.join(internal, "certifi", "cacert.pem"),
   ];
   for (const candidate of requiredFiles) {
     if (!(await stat(candidate)).isFile()) throw new Error(`required Sidecar resource missing: ${candidate}`);
   }
-  const node = path.join(internal, "playwright", "driver", "node");
+  const node = path.join(internal, "playwright", "driver", nodeBinaryName);
   const resolvedNode = await realpath(node);
   const resolvedInternal = await realpath(internal);
-  if (!resolvedNode.startsWith(`${resolvedInternal}${path.sep}`) || ((await stat(node)).mode & 0o111) === 0) {
+  if (!resolvedNode.startsWith(`${resolvedInternal}${path.sep}`)
+    || (!isWindows && ((await stat(node)).mode & 0o111) === 0)) {
     throw new Error("bundled Playwright Node is unsafe or non-executable");
   }
-  const sidecarFiles = await collectFiles(internal);
+  const sidecarFiles = (await collectFiles(internal)).map(toPosix);
   for (const pattern of [/playwright-[^/]+\.dist-info\/METADATA$/u, /certifi-[^/]+\.dist-info\/METADATA$/u]) {
     if (sidecarFiles.filter((candidate) => pattern.test(candidate)).length !== 1) {
       throw new Error(`required Sidecar package metadata missing: ${pattern}`);
     }
   }
   const browserFiles = await collectFiles(browsersStage);
-  const browserExecutables = browserFiles.filter((candidate) =>
-    /chromium-\d+\/chrome-mac-(?:arm64|x64)\/Google Chrome for Testing\.app\/Contents\/MacOS\/Google Chrome for Testing$/u.test(candidate));
-  if (browserExecutables.length !== 1 || ((await stat(browserExecutables[0])).mode & 0o111) === 0) {
+  const browserPattern = isWindows
+    ? /chromium-\d+\/chrome-win(?:64)?\/chrome\.exe$/u
+    : /chromium-\d+\/chrome-mac-(?:arm64|x64)\/Google Chrome for Testing\.app\/Contents\/MacOS\/Google Chrome for Testing$/u;
+  const browserExecutables = browserFiles.filter((candidate) => browserPattern.test(toPosix(candidate)));
+  if (browserExecutables.length !== 1 || (!isWindows && ((await stat(browserExecutables[0])).mode & 0o111) === 0)) {
     throw new Error("exactly one executable bundled Chromium is required");
   }
 }
@@ -141,16 +149,16 @@ await run("uv", [
 ], { env: sharedEnvironment });
 
 const builtDirectory = path.join(distRoot, "shensi-sidecar");
-const builtExecutable = path.join(builtDirectory, "shensi-sidecar");
+const builtExecutable = path.join(builtDirectory, sidecarBinaryName);
 if (!(await stat(builtExecutable)).isFile()) throw new Error("Sidecar executable was not produced");
 await cp(builtDirectory, sidecarStage, { recursive: true, force: false });
-await chmod(path.join(sidecarStage, "shensi-sidecar"), 0o755);
+if (!isWindows) await chmod(path.join(sidecarStage, sidecarBinaryName), 0o755);
 await validateStagedRuntime();
 await rejectForbiddenResources(stageRoot);
 
 console.log(JSON.stringify({
   ok: true,
-  sidecar: path.relative(repositoryRoot, path.join(sidecarStage, "shensi-sidecar")),
+  sidecar: path.relative(repositoryRoot, path.join(sidecarStage, sidecarBinaryName)),
   browsers: path.relative(repositoryRoot, browsersStage),
   pyinstaller: PYINSTALLER,
 }));

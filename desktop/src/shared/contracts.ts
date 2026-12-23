@@ -50,8 +50,10 @@ export interface DesktopOutreachBridge {
   onDesktopOutreachStatusChanged(listener: (value: DesktopOutreachCoordinatorView) => void): () => void;
 }
 
+export type DesktopPlatform = "darwin" | "win32";
+
 export interface DesktopRuntimeInfo {
-  platform: "darwin";
+  platform: DesktopPlatform;
   architecture: "arm64" | "x64";
   appVersion: string;
   environment: "development" | "production" | "test";

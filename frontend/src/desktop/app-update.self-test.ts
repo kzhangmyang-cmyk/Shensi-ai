@@ -26,6 +26,12 @@ const verified = renderAppUpdateDialog({
 });
 assert.match(verified, /在访达中显示/);
 assert.match(verified, /打开这个 DMG/);
+const winVerified = renderAppUpdateDialog({
+  ...base(), phase: "verified", installMode: "manual-exe", fileName: "Shensi-0.2.1-x64.exe",
+  instructions: "已校验 Shensi-0.2.1-x64.exe。请退出 Shensi，双击运行这个安装包（.exe）。"
+});
+assert.match(winVerified, /在资源管理器中显示/);
+assert.match(winVerified, /Windows 安装包/);
 assert.equal(renderAppUpdateDialog({ ...base(), notes: `<img src=x onerror=alert(1)>` }).includes("<img"), false);
 
 const { document, window } = parseHTML("<html><body><aside class='replica-sidebar-bottom'><button class='replica-user'>账户</button></aside></body></html>");

@@ -99,7 +99,7 @@ test("the build is pinned and verifies executable resources outside asar", () =>
   assert.match(spec, /copy_metadata\(["']certifi["']\)/u);
   assert.doesNotMatch(spec, /\/Users\//u);
   assert.match(releasePolicy, /127\.0\.0\.1/u);
-  assert.match(packageVerifier, /validateRemoteOrigin/u);
+  assert.match(packageVerifier, /validatePackagedRuntimeConfig|validateRemoteOrigin/u);
   assert.match(packageVerifier, /normalizePackageMode/u);
   assert.match(packageVerifier, /"Contents", "Resources"/u);
   assert.match(packageVerifier, /"desktop-config\.json"/u);

@@ -5,6 +5,8 @@ export interface CreateMainWindowOptions {
   preloadPath: string;
   BrowserWindow: new (options: Record<string, unknown>) => any;
   openExternal(url: string): Promise<void>;
+  workArea?: { width: number; height: number };
+  autoHideMenuBar?: boolean;
 }
 
 function hasOrigin(value: string, expectedOrigin: string): boolean {
@@ -28,12 +30,28 @@ function publicHttpsUrl(value: string): string | null {
   }
 }
 
+function resolveWindowDimensions(workArea?: { width: number; height: number }): { width: number; height: number } {
+  const minWidth = 1024;
+  const minHeight = 680;
+  if (!workArea || !Number.isFinite(workArea.width) || !Number.isFinite(workArea.height)) {
+    return { width: 1440, height: 960 };
+  }
+  return {
+    width: Math.max(minWidth, Math.min(1440, Math.floor(workArea.width - 40))),
+    height: Math.max(minHeight, Math.min(960, Math.floor(workArea.height - 40))),
+  };
+}
+
 export function createMainWindow(options: CreateMainWindowOptions): any {
   const localOrigin = new URL(options.localOrigin).origin;
+  const { width, height } = resolveWindowDimensions(options.workArea);
   const window = new options.BrowserWindow({
-    width: 1440,
-    height: 960,
-    show: true,
+    width,
+    height,
+    minWidth: 1024,
+    minHeight: 680,
+    show: false,
+    autoHideMenuBar: options.autoHideMenuBar === true,
     backgroundColor: "#020303",
     webPreferences: {
       preload: options.preloadPath,
@@ -43,6 +61,20 @@ export function createMainWindow(options: CreateMainWindowOptions): any {
       webviewTag: false,
     },
   });
+
+  if (typeof window.once === "function" && typeof window.show === "function") {
+    let shown = false;
+    const reveal = () => {
+      if (shown) return;
+      shown = true;
+      clearTimeout(fallbackTimer);
+      if (typeof window.isDestroyed !== "function" || !window.isDestroyed()) window.show();
+    };
+    const fallbackTimer = setTimeout(reveal, 1_500);
+    fallbackTimer.unref?.();
+    window.once("ready-to-show", reveal);
+    window.once("closed", () => clearTimeout(fallbackTimer));
+  }
 
   window.webContents.setWindowOpenHandler(({ url }: { url: string }) => {
     const external = publicHttpsUrl(url);

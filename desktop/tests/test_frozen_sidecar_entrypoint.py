@@ -129,3 +129,43 @@ def test_frozen_dispatch_enforces_desktop_action_preflight_before_binding(
     finally:
         os.close(read_fd)
         os.close(write_fd)
+
+
+def test_desktop_entrypoint_accepts_ready_file_handshake(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / 'services/media-crawler'))
+    import json
+    from shensi_adapter import desktop_entrypoint
+
+    user_data = tmp_path / 'user-data'
+    logs = user_data / 'logs'
+    logs.mkdir(parents=True)
+    secret = tmp_path / 'secret'
+    secret.write_text('s' * 48)
+    secret.chmod(0o600)
+    ready_file = tmp_path / 'ready.json'
+    config = desktop_entrypoint.load_desktop_entrypoint_config({
+        'SHENSI_RUNTIME_MODE': 'desktop',
+        'MEDIACRAWLER_BROWSER_DISPLAY': 'operator',
+        'MEDIACRAWLER_BROWSER_HEADLESS': 'false',
+        'SHENSI_DESKTOP_OUTREACH_ACTIONS_ENABLED': 'true',
+        'SHENSI_USER_DATA_DIR': str(user_data),
+        'SHENSI_LOG_DIR': str(logs),
+        'MEDIACRAWLER_SERVICE_SECRET_FILE': str(secret),
+        'SHENSI_READY_FILE': str(ready_file),
+    })
+    assert config.ready_fd is None
+    assert config.ready_file == ready_file.resolve()
+    listener = desktop_entrypoint.bind_desktop_listener()
+    try:
+        desktop_entrypoint._emit_ready(config.ready_fd, config.ready_file, listener)
+        raw = ready_file.read_text(encoding='utf-8')
+        assert raw.endswith('\n')
+        payload = json.loads(raw)
+        assert payload['type'] == 'shensi-sidecar-ready'
+        assert payload['protocolVersion'] == 1
+        assert payload['pid'] == os.getpid()
+        assert payload['port'] == listener.getsockname()[1]
+    finally:
+        listener.close()

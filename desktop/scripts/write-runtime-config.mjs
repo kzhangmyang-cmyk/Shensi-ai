@@ -18,5 +18,5 @@ await writeFile(
   { encoding: "utf8", mode: 0o600, flag: "wx" },
 );
 await rename(temporaryPath, outputPath);
-await chmod(outputPath, 0o644);
+if (process.platform !== "win32") await chmod(outputPath, 0o644);
 console.log(JSON.stringify({ ok: true, config: "desktop/resources/generated/desktop-config.json" }));

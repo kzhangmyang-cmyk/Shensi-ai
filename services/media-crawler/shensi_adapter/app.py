@@ -19,6 +19,7 @@ from .browser_state import (
 )
 from .crawl_jobs import CrawlJobManager, CursorConflict, MediaCrawlerRunner
 from .local_browser_session_manager import LocalBrowserSessionManager
+from .platform_compat import assert_owner_only_dir, assert_owner_only_file, is_windows
 from .runtime_config import (
     RuntimeConfig,
     load_runtime_config,
@@ -186,8 +187,7 @@ def deployment_service_secret() -> str:
     if path.is_symlink() or not path.is_file():
         raise RuntimeError("MEDIACRAWLER_SERVICE_SECRET_FILE must be a regular file")
     metadata = path.stat()
-    if metadata.st_mode & 0o077 or metadata.st_uid != os.getuid():
-        raise RuntimeError("MEDIACRAWLER_SERVICE_SECRET_FILE must be owner-only")
+    assert_owner_only_file(metadata, label="MEDIACRAWLER_SERVICE_SECRET_FILE")
     return require_service_secret(path.read_text(encoding="utf-8"))
 
 
@@ -197,7 +197,7 @@ def validate_encrypted_profile_root(volume: Path, root: Path) -> Path:
         raise RuntimeError("MEDIACRAWLER_ENCRYPTED_VOLUME must exist")
     if volume.is_symlink() or not volume.is_dir():
         raise RuntimeError("MEDIACRAWLER_ENCRYPTED_VOLUME must be a directory")
-    if stat.S_IMODE(volume.stat().st_mode) != 0o700:
+    if not is_windows() and stat.S_IMODE(volume.stat().st_mode) != 0o700:
         raise RuntimeError("MEDIACRAWLER_ENCRYPTED_VOLUME must have mode 0700")
     volume_path = volume.resolve(strict=True)
     root_path = root.resolve()
@@ -228,12 +228,7 @@ def deployment_crawl_output_root() -> Path:
             "MEDIACRAWLER_CRAWL_OUTPUT_ROOT must be a non-symlinked directory"
         )
     metadata = root.stat()
-    if stat.S_IMODE(metadata.st_mode) != 0o700:
-        raise RuntimeError("MEDIACRAWLER_CRAWL_OUTPUT_ROOT must have mode 0700")
-    if metadata.st_uid != os.getuid():
-        raise RuntimeError(
-            "MEDIACRAWLER_CRAWL_OUTPUT_ROOT must be owned by the current user"
-        )
+    assert_owner_only_dir(metadata, label="MEDIACRAWLER_CRAWL_OUTPUT_ROOT")
     root_path = root.resolve(strict=True)
     if root_path == volume_path or not root_path.is_relative_to(volume_path):
         raise RuntimeError(

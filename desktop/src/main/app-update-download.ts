@@ -39,6 +39,7 @@ export async function downloadVerifiedArtifact(options: {
   const hash = createHash("sha256");
   const stream = createWriteStream(partial, { flags: "w", mode: 0o644 });
   let received = 0;
+  let lastProgressAt = 0;
   try {
     const reader = response.body.getReader();
     for (;;) {
@@ -49,7 +50,11 @@ export async function downloadVerifiedArtifact(options: {
       if (received > options.release.size) throw new UpdateDownloadError("size");
       hash.update(chunk.value);
       await writeChunk(stream, chunk.value);
-      options.onProgress?.({ received, total: options.release.size });
+      const now = Date.now();
+      if (received === options.release.size || now - lastProgressAt >= 150) {
+        lastProgressAt = now;
+        options.onProgress?.({ received, total: options.release.size });
+      }
     }
     await finishStream(stream);
   } catch (error) {
@@ -67,6 +72,7 @@ export async function downloadVerifiedArtifact(options: {
     await rm(partial, { force: true });
     throw new UpdateDownloadError("hash");
   }
+  await rm(finalPath, { force: true });
   await rename(partial, finalPath);
   const info = await stat(finalPath);
   if (info.size !== options.release.size) throw new UpdateDownloadError("size");
@@ -77,11 +83,12 @@ function trustedDownloadUrl(release: UpdateRelease, allowedHost: string, allowIn
   if (allowInsecureLoopback && (allowedHost === "127.0.0.1" || allowedHost === "localhost")) {
     let url: URL;
     try { url = new URL(release.url); } catch { throw new UpdateDownloadError("untrusted"); }
+    const suffix = release.platform === "win32" ? ".exe" : ".dmg";
     if (url.protocol !== "http:" || url.hostname !== allowedHost || url.username || url.password
-      || url.search || url.hash || !url.pathname.endsWith(".dmg")) throw new UpdateDownloadError("untrusted");
+      || url.search || url.hash || !url.pathname.endsWith(suffix)) throw new UpdateDownloadError("untrusted");
     return url;
   }
-  const url = artifactUrl(release.url, allowedHost);
+  const url = artifactUrl(release.url, allowedHost, release.platform);
   if (!url || url.toString() !== release.url) throw new UpdateDownloadError("untrusted");
   return url;
 }

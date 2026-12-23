@@ -18,10 +18,11 @@ import time
 from datetime import UTC, datetime, timedelta
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Callable, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import quote, unquote
 
 from .douyin_normalizer import normalize_douyin_records
+from .platform_compat import is_windows, terminate_windows_process_tree
 from .process_group import owned_process_group_alive
 from .profile_lease import ProfileLease, ProfileLeaseBusy, acquire_profile_lease
 from .schemas import (
@@ -375,8 +376,19 @@ class MediaCrawlerRunner:
             "headless": self._headless,
         })
         command = _crawl_worker_command(spec)
-        process = subprocess.Popen(command, cwd=self._service_root, start_new_session=True,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        popen_kwargs: dict[str, Any] = {
+            "cwd": self._service_root,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if is_windows():
+            popen_kwargs["creationflags"] = (
+                getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            )
+        else:
+            popen_kwargs["start_new_session"] = True
+        process = subprocess.Popen(command, **popen_kwargs)
         deadline = request.deadline_at.timestamp()
         seen: set[tuple[str, str]] = set()
         activity_path = output / "activity.json"
@@ -415,6 +427,19 @@ class MediaCrawlerRunner:
             nonlocal group_stopped
             if group_stopped:
                 return
+            if is_windows():
+                terminate_windows_process_tree(process.pid, force=False)
+                grace = time.monotonic() + 3
+                while group_exists() and time.monotonic() < grace:
+                    time.sleep(0.02)
+                if group_exists():
+                    terminate_windows_process_tree(process.pid, force=True)
+                wait_deadline = time.monotonic() + 3
+                while group_exists() and time.monotonic() < wait_deadline:
+                    time.sleep(0.02)
+                process.poll()
+                group_stopped = True
+                return
             try:
                 os.killpg(process.pid, signal.SIGTERM)
             except ProcessLookupError:
@@ -443,10 +468,13 @@ class MediaCrawlerRunner:
         try:
             while process.poll() is None:
                 if isinstance(cancelled, CrawlControl):
-                    cancelled.checkpoint(
-                        lambda: os.killpg(process.pid, signal.SIGSTOP),
-                        lambda: os.killpg(process.pid, signal.SIGCONT),
-                    )
+                    if is_windows():
+                        cancelled.checkpoint(lambda: None, lambda: None)
+                    else:
+                        cancelled.checkpoint(
+                            lambda: os.killpg(process.pid, signal.SIGSTOP),
+                            lambda: os.killpg(process.pid, signal.SIGCONT),
+                        )
                 stopped = isinstance(cancelled, CrawlControl) and cancelled.stop_requested.is_set()
                 effective_deadline = deadline + (cancelled.paused_seconds if isinstance(cancelled, CrawlControl) else 0)
                 if cancelled.is_set() or stopped or time.time() >= effective_deadline:

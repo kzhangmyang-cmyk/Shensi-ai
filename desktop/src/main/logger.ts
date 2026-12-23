@@ -29,7 +29,7 @@ export function createDesktopLogger(path: string): DesktopLogger {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const descriptor = openSync(path, "a", 0o600);
   closeSync(descriptor);
-  chmodSync(path, 0o600);
+  if (process.platform !== "win32") chmodSync(path, 0o600);
   const write = (level: "info" | "warn" | "error", event: string,
     fields: Record<string, unknown> = {}) => {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/u.test(event)) throw new TypeError("invalid log event");

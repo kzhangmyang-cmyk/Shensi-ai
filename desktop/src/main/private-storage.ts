@@ -5,7 +5,10 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 
 const queues = new Map<string, Promise<unknown>>();
 const maximumBytes = 64 * 1024;
-const owned = (uid: number) => process.getuid !== undefined && uid === process.getuid();
+const isWindows = () => process.platform === "win32";
+const owned = (uid: number) => isWindows() || (process.getuid !== undefined && uid === process.getuid());
+const readOpenFlags = () => constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (isWindows() ? 0 : (constants.O_NONBLOCK ?? 0));
+const writeOpenFlags = () => constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0);
 export const storageError = () => new Error("desktop_private_storage_invalid");
 export function isMissing(error: unknown): boolean { return (error as NodeJS.ErrnoException)?.code === "ENOENT"; }
 
@@ -33,11 +36,13 @@ export async function ensurePrivateDirectory(directory: string): Promise<void> {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw storageError();
   }
   const info = await lstat(directory);
-  if (!info.isDirectory() || !owned(info.uid) || (info.mode & 0o7777) !== 0o700) throw storageError();
+  if (!info.isDirectory() || info.isSymbolicLink() || !owned(info.uid)
+    || (!isWindows() && (info.mode & 0o7777) !== 0o700)) throw storageError();
   if (created) await syncDirectory(dirname(directory));
 }
 
 async function syncDirectory(directory: string): Promise<void> {
+  if (isWindows()) return;
   const handle = await open(directory, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   try { await handle.sync(); } finally { await handle.close(); }
 }
@@ -45,11 +50,12 @@ async function syncDirectory(directory: string): Promise<void> {
 export async function readPrivateFile(directory: string, name: string): Promise<string | null> {
   await ensurePrivateDirectory(directory);
   let handle;
-  try { handle = await open(join(directory, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); }
+  try { handle = await open(join(directory, name), readOpenFlags()); }
   catch (error) { if (isMissing(error)) return null; throw storageError(); }
   try {
     const before = await handle.stat();
-    if (!before.isFile() || !owned(before.uid) || before.nlink !== 1 || (before.mode & 0o7777) !== 0o600 || before.size > maximumBytes) throw storageError();
+    if (!before.isFile() || !owned(before.uid) || before.nlink !== 1
+      || (!isWindows() && (before.mode & 0o7777) !== 0o600) || before.size > maximumBytes) throw storageError();
     const bytes = Buffer.alloc(maximumBytes + 1);
     const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
     const after = await handle.stat();
@@ -69,7 +75,7 @@ export async function writePrivateFile(directory: string, name: string, content:
   if (exclusive && existing !== null) return false;
   const temporary = join(directory, `.pending-${randomBytes(16).toString("hex")}`);
   const destination = join(directory, name);
-  const handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+  const handle = await open(temporary, writeOpenFlags(), 0o600);
   try {
     try { await handle.writeFile(content, "utf8"); await handle.sync(); } finally { await handle.close(); }
     // Validate an existing destination again; never silently replace a symlink,

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Callable
 
 from .douyin_actions import DouyinActionFailure
+from .platform_compat import fchmod_if_supported, fsync_directory
 from .schemas import (
     ActionReceipt,
     ActionReconciliationRequest,
@@ -132,7 +133,7 @@ class ActionJobManager:
             file_flags |= os.O_NOFOLLOW
         descriptor = os.open(temporary, file_flags, 0o600)
         try:
-            os.fchmod(descriptor, 0o600)
+            fchmod_if_supported(descriptor, 0o600)
             with os.fdopen(descriptor, "wb", closefd=False) as stream:
                 stream.write(encoded)
                 stream.flush()
@@ -140,16 +141,7 @@ class ActionJobManager:
         finally:
             os.close(descriptor)
         os.replace(temporary, path)
-        directory_flags = os.O_RDONLY
-        if hasattr(os, "O_CLOEXEC"):
-            directory_flags |= os.O_CLOEXEC
-        if hasattr(os, "O_DIRECTORY"):
-            directory_flags |= os.O_DIRECTORY
-        parent_descriptor = os.open(path.parent, directory_flags)
-        try:
-            os.fsync(parent_descriptor)
-        finally:
-            os.close(parent_descriptor)
+        fsync_directory(path.parent)
 
     def _persist_started(self, path: Path, request_hash: str) -> None:
         self._persist_value(path, {
@@ -385,11 +377,7 @@ class ActionJobManager:
             self._persist_value(path, value)
             os.replace(path, acknowledged_path)
             for directory in (path.parent, acknowledged_path.parent):
-                descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-                try:
-                    os.fsync(descriptor)
-                finally:
-                    os.close(descriptor)
+                fsync_directory(directory)
             return result
 
     def close(self) -> None:

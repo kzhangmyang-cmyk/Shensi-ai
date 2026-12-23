@@ -77,4 +77,27 @@ const reducedController = installStartupSplash({
 });
 reducedNow = 410;
 reducedController?.complete();
-assert.equal(reducedDelays[0], 700, "reduced motion uses its shortened remaining duration");
+assert.equal(reducedDelays[0], 200, "reduced motion uses its shortened remaining duration");
+
+const fastDocument = parseHTML("<html><body></body></html>").document;
+const fastDelays: number[] = [];
+const fastScheduled: Array<() => void> = [];
+let fastNow = 100;
+const fastController = installStartupSplash({
+  document: fastDocument,
+  enabled: true,
+  now: () => fastNow,
+  schedule(callback, delayMs) {
+    fastScheduled.push(callback);
+    fastDelays.push(delayMs);
+    return fastScheduled.length;
+  },
+  cancel() {}
+});
+fastNow = 500;
+fastController?.complete();
+assert.equal(fastDelays[0], 1_000, "default startup splash completes promptly within 1.4s");
+fastDocument.querySelector<HTMLElement>("[data-startup-splash]")?.click();
+assert.equal(fastDocument.querySelector("[data-startup-splash]")?.classList.contains("is-ready"), true, "clicking splash after ready exits early");
+fastScheduled.at(-1)?.();
+assert.equal(fastDocument.querySelector("[data-startup-splash]"), null);

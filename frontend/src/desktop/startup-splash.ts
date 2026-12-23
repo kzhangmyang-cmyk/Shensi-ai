@@ -64,10 +64,12 @@ export function installStartupSplash(
   const schedule = options.schedule ?? ((callback, delayMs) => globalThis.setTimeout(callback, delayMs));
   const cancel = options.cancel ?? ((handle) => globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>));
   const now = options.now ?? (() => Date.now());
-  const minimumDuration = options.minimumDurationMs ?? (options.reducedMotion ? 1_100 : 8_800);
+  const minimumDuration = options.minimumDurationMs ?? (options.reducedMotion ? 600 : 1_400);
   let startedAt = now();
   let timer: TimerHandle | null = null;
   let retry: (() => void) | null = null;
+  let readyPending = false;
+  let exiting = false;
   let disposed = false;
   let resolveFinished!: () => void;
   const finished = new Promise<void>(resolve => { resolveFinished = resolve; });
@@ -79,8 +81,22 @@ export function installStartupSplash(
     cancel(timer);
     timer = null;
   };
+  const beginExit = () => {
+    if (disposed || exiting) return;
+    exiting = true;
+    readyPending = false;
+    cancelTimer();
+    splash.classList.add("is-ready");
+    timer = schedule(() => {
+      timer = null;
+      splash.remove();
+      markFinished();
+    }, 650);
+  };
   const replay = () => {
     cancelTimer();
+    readyPending = false;
+    exiting = false;
     splash.classList.remove("is-ready", "is-failed", "is-playing");
     void splash.offsetWidth;
     splash.classList.add("is-playing");
@@ -92,27 +108,36 @@ export function installStartupSplash(
     replay();
     currentRetry?.();
   };
+  const onSplashClick = (event: Event) => {
+    if (!readyPending || exiting || disposed) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.("[data-startup-retry]")) return;
+    beginExit();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && readyPending && !exiting && !disposed) beginExit();
+  };
   retryButton.addEventListener("click", onRetry);
+  splash.addEventListener("click", onSplashClick);
+  options.document.addEventListener?.("keydown", onKeyDown as EventListener);
 
   return {
     finished,
     complete() {
-      if (disposed || splash.classList.contains("is-failed")) return;
+      if (disposed || exiting || splash.classList.contains("is-failed")) return;
       cancelTimer();
+      readyPending = true;
       const remainingDuration = Math.max(0, minimumDuration - (now() - startedAt));
       timer = schedule(() => {
         timer = null;
-        splash.classList.add("is-ready");
-        timer = schedule(() => {
-          timer = null;
-          splash.remove();
-          markFinished();
-        }, 650);
+        beginExit();
       }, remainingDuration);
     },
     fail(nextRetry) {
       if (disposed) return;
       cancelTimer();
+      readyPending = false;
+      exiting = false;
       retry = nextRetry;
       splash.classList.remove("is-playing", "is-ready");
       splash.classList.add("is-failed");
@@ -121,6 +146,8 @@ export function installStartupSplash(
       if (disposed) return;
       disposed = true;
       retryButton.removeEventListener("click", onRetry);
+      splash.removeEventListener("click", onSplashClick);
+      options.document.removeEventListener?.("keydown", onKeyDown as EventListener);
       cancelTimer();
       splash.remove();
       markFinished();

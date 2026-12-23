@@ -1,0 +1,55 @@
+appId: com.shensi.desktop
+productName: Shensi
+copyright: Copyright © 2026 Shensi
+
+directories:
+  output: ../dist/desktop/windows
+  buildResources: build
+
+asar: true
+files:
+  - dist/**/*
+  - package.json
+
+extraResources:
+  - from: resources/generated/desktop-config.json
+    to: desktop-config.json
+  - from: ../frontend/dist-desktop
+    to: frontend
+    filter:
+      - "**/*"
+  - from: resources/staging/sidecar
+    to: sidecar
+    filter:
+      - "**/*"
+  - from: resources/staging/playwright
+    to: playwright
+    filter:
+      - "**/*"
+  - from: resources/audio
+    to: audio
+    filter:
+      - "startup-greeting-qwen35-tina-v1.wav"
+  - from: ../services/media-crawler/LICENSE
+    to: licenses/MediaCrawler-LICENSE
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Shensi-${version}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Shensi
+  uninstallDisplayName: Shensi
+
+afterPack: scripts/windows-release-hooks.mjs
+
+publish: null

@@ -15,7 +15,14 @@ let port = 0;
 const server = createServer((request, response) => {
   if (request.url === "/feed") {
     response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({ feedVersion: 1, channel: "stable", releases: [release(`http://127.0.0.1:${port}/Shensi-0.2.1-arm64.dmg`)] }));
+    response.end(JSON.stringify({
+      feedVersion: 1,
+      channel: "stable",
+      releases: [
+        release(`http://127.0.0.1:${port}/Shensi-0.2.1-arm64.dmg`),
+        release(`http://127.0.0.1:${port}/Shensi-0.2.1-x64.exe`, { platform: "win32", arch: "x64" })
+      ]
+    }));
     return;
   }
   if (request.url === "/slow.dmg") {
@@ -77,6 +84,37 @@ assert.match(verified.instructions ?? "", /Developer ID/);
 assert.match(verified.instructions ?? "", /手动|拖到/);
 await service.reveal();
 assert.match(revealed, /Shensi-0\.2\.1-arm64\.dmg$/u);
+
+let winRevealed = "";
+const winService = createAppUpdateService({
+  installed: { version: "0.2.0", releaseSequence: 1, platform: "win32", arch: "x64", buildManifestSha256: "a".repeat(64) },
+  directory, feedUrl: `http://127.0.0.1:${address.port}/feed`, allowedHost: "127.0.0.1", allowInsecureLoopback: true,
+  reveal: async (filePath) => { winRevealed = filePath; }
+});
+const winAvailable = await winService.check();
+assert.equal(winAvailable.phase, "available");
+assert.equal(winAvailable.installMode, "manual-exe");
+const winVerified = await winService.download();
+assert.equal(winVerified.phase, "verified");
+assert.match(winVerified.instructions ?? "", /\.exe/);
+await winService.reveal();
+assert.match(winRevealed, /Shensi-0\.2\.1-x64\.exe$/u);
+
+let checkAttempts = 0;
+const retryService = createAppUpdateService({
+  installed: { version: "0.2.0", releaseSequence: 1, platform: "darwin", arch: "arm64", buildManifestSha256: "a".repeat(64) },
+  directory, feedUrl: `http://127.0.0.1:${address.port}/feed`, allowedHost: "127.0.0.1", allowInsecureLoopback: true,
+  fetchImpl: async (...args) => {
+    checkAttempts += 1;
+    if (checkAttempts === 1) throw new Error("offline");
+    return fetch(...args);
+  }
+});
+const failedCheck = await retryService.check();
+assert.equal(failedCheck.phase, "failed");
+const recoveredCheck = await retryService.retry();
+assert.equal(recoveredCheck.phase, "available");
+
 server.close();
 await rm(directory, { recursive: true, force: true });
 console.log(JSON.stringify({ ok: true, suite: "app-update-download" }));

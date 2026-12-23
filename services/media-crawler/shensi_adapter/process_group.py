@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 
+from .platform_compat import is_windows, windows_process_alive
 
 _IS_LINUX = sys.platform.startswith("linux")
 _PROC_ROOT = Path("/proc")
@@ -17,6 +18,8 @@ def owned_process_group_alive(pgid: int) -> bool:
     The caller supplies its already-owned positive process-group ID. No signal
     is delivered, and Linux inspection reads only numeric PID ``stat`` files.
     """
+    if is_windows():
+        return windows_process_alive(pgid)
     try:
         os.killpg(pgid, 0)
     except ProcessLookupError:

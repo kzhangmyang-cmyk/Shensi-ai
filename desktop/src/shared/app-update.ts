@@ -25,14 +25,16 @@ const SEMVER = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u;
 const SHA256 = /^[a-f0-9]{64}$/u;
 const GIT_SHA = /^[a-f0-9]{40}$/u;
 const DMG_NAME = /^Shensi-[0-9A-Za-z._+-]{1,80}\.dmg$/u;
+const EXE_NAME = /^Shensi-[0-9A-Za-z._+-]{1,80}\.exe$/u;
 
+export type DesktopPlatform = "darwin" | "win32";
 export type DesktopArch = "arm64" | "x64";
-export type UpdateInstallMode = "manual-dmg";
+export type UpdateInstallMode = "manual-dmg" | "manual-exe";
 
 export interface UpdateRelease {
   releaseSequence: number;
   version: string;
-  platform: "darwin";
+  platform: DesktopPlatform;
   arch: DesktopArch;
   buildManifestSha256: string;
   gitSha?: string;
@@ -77,7 +79,7 @@ export interface PublicUpdateState {
   error: string | null;
   fileName: string | null;
   automaticInstallSupported: false;
-  installMode: "manual-dmg";
+  installMode: UpdateInstallMode;
   instructions: string | null;
 }
 
@@ -108,15 +110,16 @@ export function sanitizeReleaseText(value: string, max = MAX_RELEASE_NOTES): str
   return cleaned.length > max ? cleaned.slice(0, max) : cleaned;
 }
 
-export function artifactUrl(value: string, host = UPDATE_PUBLISHER_HOST): URL | null {
+export function artifactUrl(value: string, host = UPDATE_PUBLISHER_HOST, platform?: DesktopPlatform): URL | null {
   let url: URL;
   try { url = new URL(value); } catch { return null; }
   if (url.protocol !== "https:" || url.hostname !== host || url.username || url.password
     || url.search || url.hash || !url.pathname.startsWith(UPDATE_DOWNLOAD_PREFIX)
     || url.pathname.includes("..")) return null;
   const name = url.pathname.slice(url.pathname.lastIndexOf("/") + 1);
-  if (!DMG_NAME.test(name)) return null;
-  return url;
+  if (platform === "darwin") return DMG_NAME.test(name) ? url : null;
+  if (platform === "win32") return EXE_NAME.test(name) ? url : null;
+  return (DMG_NAME.test(name) || EXE_NAME.test(name)) ? url : null;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -124,11 +127,12 @@ function record(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-function loopbackDownloadUrl(value: string, host: string): boolean {
+function loopbackDownloadUrl(value: string, host: string, platform: DesktopPlatform): boolean {
   try {
     const url = new URL(value);
+    const suffix = platform === "win32" ? ".exe" : ".dmg";
     return url.protocol === "http:" && url.hostname === host && !url.username && !url.password
-      && !url.search && !url.hash && url.pathname.endsWith(".dmg");
+      && !url.search && !url.hash && url.pathname.endsWith(suffix);
   } catch { return false; }
 }
 
@@ -140,16 +144,19 @@ function release(value: unknown, loopbackHost?: string): UpdateRelease | null {
   if (!RELEASE_KEYS.every((key) => Object.prototype.hasOwnProperty.call(item, key))) return null;
   const sequence = item.releaseSequence;
   const size = item.size;
-  if (typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1
+  const platform = item.platform === "darwin" || item.platform === "win32" ? item.platform : null;
+  if (!platform
+    || typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1
     || typeof item.version !== "string" || !parseSemver(item.version)
-    || item.platform !== "darwin" || (item.arch !== "arm64" && item.arch !== "x64")
+    || (item.arch !== "arm64" && item.arch !== "x64")
     || typeof item.buildManifestSha256 !== "string" || !SHA256.test(item.buildManifestSha256)
     || typeof item.sha256 !== "string" || !SHA256.test(item.sha256)
     || typeof size !== "number" || !Number.isSafeInteger(size) || size < 1 || size > MAX_UPDATE_BYTES
     || typeof item.publishedAt !== "string" || Number.isNaN(Date.parse(item.publishedAt))
     || typeof item.title !== "string" || typeof item.notes !== "string"
     || typeof item.url !== "string"
-    || !(artifactUrl(item.url) || (loopbackHost && loopbackDownloadUrl(item.url, loopbackHost)))) return null;
+    || !(artifactUrl(item.url, UPDATE_PUBLISHER_HOST, platform)
+      || (loopbackHost && loopbackDownloadUrl(item.url, loopbackHost, platform)))) return null;
   if (item.gitSha !== undefined && (typeof item.gitSha !== "string" || !GIT_SHA.test(item.gitSha))) return null;
   const title = sanitizeReleaseText(item.title, 120);
   const notes = sanitizeReleaseText(item.notes);
@@ -157,7 +164,7 @@ function release(value: unknown, loopbackHost?: string): UpdateRelease | null {
   return {
     releaseSequence: sequence,
     version: item.version,
-    platform: "darwin",
+    platform,
     arch: item.arch,
     buildManifestSha256: item.buildManifestSha256,
     ...(typeof item.gitSha === "string" ? { gitSha: item.gitSha } : {}),
@@ -173,13 +180,15 @@ function release(value: unknown, loopbackHost?: string): UpdateRelease | null {
 export function parseUpdateFeed(value: unknown, options?: { allowInsecureLoopbackHost?: string }): UpdateFeed | null {
   const feed = record(value);
   if (!feed || Object.keys(feed).length !== 3 || feed.feedVersion !== 1 || feed.channel !== "stable"
-    || !Array.isArray(feed.releases) || feed.releases.length > 20) return null;
+    || !Array.isArray(feed.releases) || feed.releases.length > 40) return null;
   const releases: UpdateRelease[] = [];
-  const seen = new Set<number>();
+  const seen = new Set<string>();
   for (const item of feed.releases) {
     const parsed = release(item, options?.allowInsecureLoopbackHost);
-    if (!parsed || seen.has(parsed.releaseSequence)) return null;
-    seen.add(parsed.releaseSequence);
+    if (!parsed) return null;
+    const key = `${parsed.platform}:${parsed.arch}:${parsed.releaseSequence}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
     releases.push(parsed);
   }
   return { feedVersion: 1, channel: "stable", releases };
@@ -187,8 +196,10 @@ export function parseUpdateFeed(value: unknown, options?: { allowInsecureLoopbac
 
 /** Newer sequence only. A lower semver is never selected, even if its sequence is higher. */
 export function selectUpdate(installed: InstalledRelease, feed: UpdateFeed): UpdateRelease | null {
-  if (installed.platform !== "darwin" || (installed.arch !== "arm64" && installed.arch !== "x64")) return null;
-  const candidates = feed.releases.filter((item) => item.arch === installed.arch
+  if ((installed.platform !== "darwin" && installed.platform !== "win32")
+    || (installed.arch !== "arm64" && installed.arch !== "x64")) return null;
+  const candidates = feed.releases.filter((item) => item.platform === installed.platform
+    && item.arch === installed.arch
     && item.releaseSequence > installed.releaseSequence
     && item.buildManifestSha256 !== installed.buildManifestSha256
     && compareSemver(item.version, installed.version) !== -1
@@ -197,6 +208,9 @@ export function selectUpdate(installed: InstalledRelease, feed: UpdateFeed): Upd
   return candidates[0] ?? null;
 }
 
-export function manualInstallInstructions(fileName: string): string {
+export function manualInstallInstructions(fileName: string, platform: DesktopPlatform = "darwin"): string {
+  if (platform === "win32") {
+    return `已校验 ${fileName}。当前 Windows 安装包未经过代码签名，应用不会自动替换正在运行的程序。请退出 Shensi，双击运行这个安装包（.exe）按向导完成覆盖安装。`;
+  }
   return `已校验 ${fileName}。当前安装包是 ad-hoc 签名，没有 Developer ID，也没有公证，应用不能替换正在运行的程序。请退出 Shensi，打开这个 DMG，把 Shensi 拖到“应用程序”文件夹后再打开。`;
 }

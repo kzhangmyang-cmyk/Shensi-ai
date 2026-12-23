@@ -10,7 +10,7 @@ export interface DesktopDiagnostic {
 }
 
 export interface DesktopRuntimeInfo {
-  platform: "darwin";
+  platform: "darwin" | "win32";
   architecture: "arm64" | "x64";
   appVersion: string;
   environment: "development" | "production" | "test";

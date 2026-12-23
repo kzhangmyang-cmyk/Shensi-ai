@@ -20,11 +20,15 @@ export function registerEnterpriseBrowserIpc(options: { ipcMain: IpcMain; localO
   options.ipcMain.handle(ENTERPRISE_NEXT_CHANNEL, async(event,batchId:unknown)=>{authorize(event);if(!options.local)throw new Error('内置浏览器不可用');return options.local.next(batchId);});
   options.ipcMain.handle(ENTERPRISE_CAPTURE_CHANNEL, async event => {
     authorize(event);
-    const filename = path.join(homedir(), 'Library/Application Support/ShensiEnterpriseBridge/preview.json');
-    const file = await open(filename, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => { throw new Error('尚无浏览器预览，请先点击Chrome扩展发送当前页'); });
+    const isWindows = process.platform === 'win32';
+    const filename = isWindows
+      ? path.join(process.env.APPDATA ?? homedir(), 'ShensiEnterpriseBridge', 'preview.json')
+      : path.join(homedir(), 'Library/Application Support/ShensiEnterpriseBridge/preview.json');
+    const file = await open(filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)).catch(() => { throw new Error('尚无浏览器预览，请先点击Chrome扩展发送当前页'); });
     try {
       const stat = await file.stat();
-      if (!stat.isFile() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0 || stat.size > CAPTURE_MAX_BYTES) throw new Error('企业预览文件权限或大小无效');
+      const permissionFailed = !isWindows && (stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0);
+      if (!stat.isFile() || permissionFailed || stat.size > CAPTURE_MAX_BYTES) throw new Error('企业预览文件权限或大小无效');
       return validateEnterpriseCapture(JSON.parse(await file.readFile('utf8')));
     } finally { await file.close(); }
   });

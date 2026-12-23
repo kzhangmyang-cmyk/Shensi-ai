@@ -44,16 +44,19 @@ function validWaveBytes(contents: Buffer): boolean {
     && contents.readUInt32LE(40) === contents.length - 44;
 }
 
+const isWindows = () => process.platform === 'win32';
+
 async function readWave(file: string, privateCache: boolean): Promise<Buffer | null> {
   let handle;
-  try { handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); }
+  const openFlags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (isWindows() ? 0 : (constants.O_NONBLOCK ?? 0));
+  try { handle = await open(file, openFlags); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error; }
   try {
     const info = await handle.stat();
-    if (!info.isFile() || info.nlink !== 1 || info.size < 46 || info.size > MAX_WAVE_BYTES
-      || (privateCache
-        ? ((process.getuid && info.uid !== process.getuid()) || (info.mode & 0o7777) !== 0o600)
-        : (info.mode & 0o022) !== 0)) return null;
+    const permissionFailed = !isWindows() && (privateCache
+      ? ((process.getuid && info.uid !== process.getuid()) || (info.mode & 0o7777) !== 0o600)
+      : (info.mode & 0o022) !== 0);
+    if (!info.isFile() || info.nlink !== 1 || info.size < 46 || info.size > MAX_WAVE_BYTES || permissionFailed) return null;
     const contents = Buffer.alloc(info.size); const { bytesRead } = await handle.read(contents, 0, contents.length, 0);
     return bytesRead === info.size && validWaveBytes(contents) ? contents : null;
   } finally { await handle.close(); }
@@ -62,7 +65,7 @@ async function readWave(file: string, privateCache: boolean): Promise<Buffer | n
 async function writeWave(directory: string, file: string, wave: Buffer): Promise<void> {
   await ensurePrivateDirectory(directory);
   const temporary = path.join(directory, `.pending-greeting-${randomBytes(16).toString('hex')}`);
-  const handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+  const handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0), 0o600);
   try {
     try { await handle.writeFile(wave); await handle.sync(); } finally { await handle.close(); }
     await rename(temporary, file);
@@ -72,7 +75,12 @@ async function writeWave(directory: string, file: string, wave: Buffer): Promise
 function playWave(file: string, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(new Error('cfo_greeting_cancelled')); return; }
-    const child = spawn('/usr/bin/afplay', [file], { shell: false, stdio: 'ignore' });
+    const child = isWindows()
+      ? spawn('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden',
+        '-Command', '(New-Object System.Media.SoundPlayer $env:SHENSI_GREETING_WAV).PlaySync()'
+      ], { shell: false, stdio: 'ignore', windowsHide: true, env: { ...process.env, SHENSI_GREETING_WAV: file } })
+      : spawn('/usr/bin/afplay', [file], { shell: false, stdio: 'ignore' });
     let settled = false;
     const finish = (error?: Error) => { if (settled) return; settled = true; signal.removeEventListener('abort', cancelled);
       if (error) reject(error); else resolve(); };

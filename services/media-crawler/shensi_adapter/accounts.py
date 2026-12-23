@@ -16,7 +16,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import fcntl
+from .platform_compat import (
+    fchmod_if_supported,
+    fsync_directory,
+    lock_file,
+    unlock_file,
+)
 
 from .browser_state import BrowserState
 from .douyin_account_identity import (
@@ -147,8 +152,8 @@ class AccountManager:
                 flags,
                 0o600,
             )
-            os.fchmod(descriptor, 0o600)
-            fcntl.flock(descriptor, fcntl.LOCK_EX)
+            fchmod_if_supported(descriptor, 0o600)
+            lock_file(descriptor, blocking=True)
         except OSError as error:
             try:
                 os.close(descriptor)
@@ -159,7 +164,7 @@ class AccountManager:
             yield
         finally:
             try:
-                fcntl.flock(descriptor, fcntl.LOCK_UN)
+                unlock_file(descriptor)
             finally:
                 os.close(descriptor)
 
@@ -229,7 +234,7 @@ class AccountManager:
             file_flags |= os.O_NOFOLLOW
         descriptor = os.open(temporary, file_flags, 0o600)
         try:
-            os.fchmod(descriptor, 0o600)
+            fchmod_if_supported(descriptor, 0o600)
             with os.fdopen(descriptor, "wb", closefd=False) as stream:
                 stream.write(encoded)
                 stream.flush()
@@ -237,18 +242,7 @@ class AccountManager:
         finally:
             os.close(descriptor)
         os.replace(temporary, target)
-        directory_flags = os.O_RDONLY
-        if hasattr(os, "O_CLOEXEC"):
-            directory_flags |= os.O_CLOEXEC
-        if hasattr(os, "O_DIRECTORY"):
-            directory_flags |= os.O_DIRECTORY
-        if hasattr(os, "O_NOFOLLOW"):
-            directory_flags |= os.O_NOFOLLOW
-        parent_descriptor = os.open(target.parent, directory_flags)
-        try:
-            os.fsync(parent_descriptor)
-        finally:
-            os.close(parent_descriptor)
+        fsync_directory(target.parent)
 
     def _persist(self, session: dict[str, Any]) -> None:
         if session.get("profile_removed"):

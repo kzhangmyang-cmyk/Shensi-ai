@@ -13,6 +13,7 @@ from pathlib import Path
 
 import uvicorn
 
+from .platform_compat import assert_owner_only_file, fchmod_if_supported, fsync_directory
 from .runtime_config import load_runtime_config, repository_root_for_module
 from .security import require_service_secret
 
@@ -28,7 +29,8 @@ class DesktopEntrypointConfig:
     user_data_dir: Path
     log_dir: Path
     service_secret_file: Path
-    ready_fd: int
+    ready_fd: int | None
+    ready_file: Path | None = None
 
 
 def _required_directory(environment: Mapping[str, str], name: str) -> Path:
@@ -48,6 +50,8 @@ def _validate_service_secret(environment: Mapping[str, str]) -> Path:
     if not value:
         raise RuntimeError("MEDIACRAWLER_SERVICE_SECRET_FILE is required")
     path = Path(value).expanduser()
+    if path.is_symlink():
+        raise RuntimeError("MEDIACRAWLER_SERVICE_SECRET_FILE must be a regular file")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
         descriptor = os.open(path, flags)
@@ -57,18 +61,11 @@ def _validate_service_secret(environment: Mapping[str, str]) -> Path:
         ) from error
     try:
         metadata = os.fstat(descriptor)
-        if not stat.S_ISREG(metadata.st_mode):
-            raise RuntimeError(
-                "MEDIACRAWLER_SERVICE_SECRET_FILE must be a regular file"
-            )
-        if metadata.st_mode & 0o077 or metadata.st_uid != os.getuid():
-            raise RuntimeError(
-                "MEDIACRAWLER_SERVICE_SECRET_FILE must be owner-only"
-            )
-        if stat.S_IMODE(metadata.st_mode) != 0o600:
-            raise RuntimeError(
-                "MEDIACRAWLER_SERVICE_SECRET_FILE must have mode 0600"
-            )
+        assert_owner_only_file(
+            metadata,
+            exact_mode=0o600,
+            label="MEDIACRAWLER_SERVICE_SECRET_FILE",
+        )
         with os.fdopen(os.dup(descriptor), encoding="utf-8") as source:
             require_service_secret(source.read())
     finally:
@@ -76,20 +73,33 @@ def _validate_service_secret(environment: Mapping[str, str]) -> Path:
     return path.resolve(strict=True)
 
 
-def _ready_fd(environment: Mapping[str, str]) -> int:
-    value = environment.get("SHENSI_READY_FD", "").strip()
-    try:
-        descriptor = int(value)
-    except ValueError as error:
-        raise RuntimeError("SHENSI_READY_FD must be a file descriptor") from error
-    if descriptor <= 2:
-        raise RuntimeError("SHENSI_READY_FD must be a dedicated file descriptor")
-    try:
-        os.fstat(descriptor)
-        os.write(descriptor, b"")
-    except OSError as error:
-        raise RuntimeError("SHENSI_READY_FD must be writable") from error
-    return descriptor
+def _ready_target(environment: Mapping[str, str]) -> tuple[int | None, Path | None]:
+    fd_value = environment.get("SHENSI_READY_FD", "").strip()
+    file_value = environment.get("SHENSI_READY_FILE", "").strip()
+    if fd_value:
+        try:
+            descriptor = int(fd_value)
+        except ValueError as error:
+            raise RuntimeError("SHENSI_READY_FD must be a file descriptor") from error
+        if descriptor <= 2:
+            raise RuntimeError("SHENSI_READY_FD must be a dedicated file descriptor")
+        try:
+            os.fstat(descriptor)
+            os.write(descriptor, b"")
+        except OSError as error:
+            raise RuntimeError("SHENSI_READY_FD must be writable") from error
+        return descriptor, None
+    if file_value:
+        ready_path = Path(file_value).expanduser()
+        if not ready_path.is_absolute():
+            raise RuntimeError("SHENSI_READY_FILE must be absolute")
+        parent = ready_path.parent
+        if parent.is_symlink() or not parent.is_dir():
+            raise RuntimeError("SHENSI_READY_FILE parent must be a non-symlinked directory")
+        if ready_path.exists() and (ready_path.is_symlink() or not ready_path.is_file()):
+            raise RuntimeError("SHENSI_READY_FILE must not be a symlink or directory")
+        return None, parent.resolve(strict=True) / ready_path.name
+    raise RuntimeError("SHENSI_READY_FD must be a file descriptor")
 
 
 def load_desktop_entrypoint_config(
@@ -103,7 +113,7 @@ def load_desktop_entrypoint_config(
     user_data_dir = _required_directory(environment, "SHENSI_USER_DATA_DIR")
     log_dir = _required_directory(environment, "SHENSI_LOG_DIR")
     service_secret_file = _validate_service_secret(environment)
-    ready_fd = _ready_fd(environment)
+    ready_fd, ready_file = _ready_target(environment)
     try:
         runtime = load_runtime_config(
             environment,
@@ -124,6 +134,7 @@ def load_desktop_entrypoint_config(
         log_dir=log_dir,
         service_secret_file=service_secret_file,
         ready_fd=ready_fd,
+        ready_file=ready_file,
     )
 
 
@@ -139,7 +150,11 @@ def bind_desktop_listener() -> socket.socket:
         raise
 
 
-def _emit_ready(descriptor: int, listener: socket.socket) -> None:
+def _emit_ready(
+    descriptor: int | None,
+    ready_file: Path | None,
+    listener: socket.socket,
+) -> None:
     payload = json.dumps(
         {
             "type": "shensi-sidecar-ready",
@@ -149,14 +164,31 @@ def _emit_ready(descriptor: int, listener: socket.socket) -> None:
         },
         separators=(",", ":"),
     ).encode("utf-8") + b"\n"
+    if descriptor is not None:
+        try:
+            while payload:
+                written = os.write(descriptor, payload)
+                if written <= 0:
+                    raise RuntimeError("SHENSI_READY_FD write failed")
+                payload = payload[written:]
+        finally:
+            os.close(descriptor)
+        return
+    if ready_file is None:
+        raise RuntimeError("ready channel is unavailable")
+    temporary = ready_file.with_suffix(".tmp")
+    flags = os.O_CREAT | os.O_TRUNC | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
+    tmp_fd = os.open(temporary, flags, 0o600)
     try:
-        while payload:
-            written = os.write(descriptor, payload)
-            if written <= 0:
-                raise RuntimeError("SHENSI_READY_FD write failed")
-            payload = payload[written:]
+        fchmod_if_supported(tmp_fd, 0o600)
+        with os.fdopen(tmp_fd, "wb", closefd=False) as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(tmp_fd)
     finally:
-        os.close(descriptor)
+        os.close(tmp_fd)
+    os.replace(temporary, ready_file)
+    fsync_directory(ready_file.parent)
 
 
 def run(environment: Mapping[str, str]) -> int:
@@ -178,13 +210,13 @@ def run(environment: Mapping[str, str]) -> int:
                 timeout_graceful_shutdown=20,
             )
         )
-        _emit_ready(configuration.ready_fd, listener)
+        _emit_ready(configuration.ready_fd, configuration.ready_file, listener)
         ready_emitted = True
         server.run(sockets=[listener])
         return 0 if server.started else 1
     finally:
         listener.close()
-        if not ready_emitted:
+        if not ready_emitted and configuration.ready_fd is not None:
             try:
                 os.close(configuration.ready_fd)
             except OSError:

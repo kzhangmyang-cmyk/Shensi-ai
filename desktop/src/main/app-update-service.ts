@@ -37,6 +37,10 @@ export function createAppUpdateService(options: {
   let abort: AbortController | null = null;
   let flight: Promise<void> | null = null;
 
+  const installMode = options.installed.platform === "win32" ? "manual-exe" : "manual-dmg";
+  const targetPlatform = options.installed.platform === "win32" ? "win32" : "darwin";
+  const supportedPlatform = options.installed.platform === "darwin" || options.installed.platform === "win32";
+
   const snapshot = (): PublicUpdateState => ({
     phase,
     installedVersion: options.installed.version,
@@ -49,8 +53,8 @@ export function createAppUpdateService(options: {
     error,
     fileName: verified?.fileName ?? null,
     automaticInstallSupported: false,
-    installMode: "manual-dmg",
-    instructions: verified ? manualInstallInstructions(verified.fileName) : null
+    installMode,
+    instructions: verified ? manualInstallInstructions(verified.fileName, targetPlatform) : null
   });
   const publish = () => { options.onState?.(snapshot()); return snapshot(); };
   const fail = (code: string) => {
@@ -83,7 +87,7 @@ export function createAppUpdateService(options: {
         release = next;
         verified = null;
         phase = next ? "available" : "current";
-        if (!next && options.installed.platform !== "darwin") {
+        if (!next && !supportedPlatform) {
           phase = "failed";
           error = ERROR_TEXT.platform!;
         }
@@ -145,7 +149,7 @@ export function createAppUpdateService(options: {
     },
     retry() {
       if (flight) return Promise.resolve(snapshot());
-      return this.download();
+      return release ? this.download() : this.check();
     },
     async reveal() {
       if (!verified) return snapshot();

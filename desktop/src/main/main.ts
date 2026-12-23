@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, screen, shell } from "electron";
 import { writeFile, readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
 import { createXhsAuthority } from './xiaohongshu-authority.ts';
@@ -202,7 +202,7 @@ async function main(runtime: RemoteDesktopRuntime, paths: AppPaths,
     appVersion: () => app.getVersion(),
     openLogsDirectory: () => shell.openPath(paths.logs).then(() => undefined),
     runtimeInfo: () => ({
-      platform: "darwin",
+      platform: process.platform === "win32" ? "win32" : "darwin",
       architecture: process.arch === "arm64" ? "arm64" : "x64",
       appVersion: app.getVersion(),
       environment,
@@ -219,14 +219,23 @@ async function main(runtime: RemoteDesktopRuntime, paths: AppPaths,
     }
   });
   const open = () => {
+    const workArea = screen.getPrimaryDisplay?.().workAreaSize;
     const createdWindow = createMainWindow({
       localOrigin: renderer.origin,
       preloadPath: executionPaths.preloadPath,
       BrowserWindow,
       openExternal: url => shell.openExternal(url),
+      workArea,
+      autoHideMenuBar: process.platform !== "darwin",
     });
     window = createdWindow;
-    createdWindow.on("closed", () => { realtime.stop(); window = null; void voice.stop().catch(() => undefined); void xhsService.dispose().catch(() => undefined); });
+    createdWindow.on("closed", () => {
+      realtime.stop();
+      window = null;
+      void voice.stop().catch(() => undefined);
+      void xhsService.dispose().catch(() => undefined);
+      if (process.platform !== "darwin" && !cleaning && !allowQuit) app.quit();
+    });
     createdWindow.webContents.on('did-start-navigation', (_event: unknown, _url: string, _inPlace: boolean, isMainFrame: boolean) => { if (isMainFrame) realtime.stop(); });
     createdWindow.webContents.on('render-process-gone', () => realtime.stop());
     const localMedia = (contents: unknown, url?: string) => {
@@ -259,6 +268,7 @@ async function main(runtime: RemoteDesktopRuntime, paths: AppPaths,
     if (cleaning) return;
     cleaning = true;
     clearInterval(xhsMonitor);
+    void updates.cancel().catch(() => undefined);
     councilReportIpc.dispose();
     enterpriseBrowserIpc.dispose();
     voiceIpc.dispose();
@@ -278,9 +288,22 @@ async function main(runtime: RemoteDesktopRuntime, paths: AppPaths,
       app.quit();
     });
   });
+  const viewSubmenu: Electron.MenuItemConstructorOptions[] = [
+    { role: "reload" },
+    { role: "forceReload" },
+    ...(environment === "development" ? [{ role: "toggleDevTools" as const }] : []),
+    { type: "separator" },
+    { role: "resetZoom" },
+    { role: "zoomIn" },
+    { role: "zoomOut" },
+    { type: "separator" },
+    { role: "togglefullscreen" },
+  ];
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { role: "appMenu" },
+    ...(process.platform === "darwin" ? [{ role: "appMenu" as const }] : []),
     { role: "editMenu" },
+    { label: "视图", submenu: viewSubmenu },
+    { role: "windowMenu" },
   ]));
   open();
   void manager.start().catch(() => logger.error("sidecar.start_failed"));

@@ -1,0 +1,83 @@
+name: Package Windows Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      remote_origin:
+        description: "Remote backend origin baked into desktop-config.json"
+        required: false
+        default: "https://app.shensi.me"
+  push:
+    branches:
+      - feat/desktop-v0.2-mac-win
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-windows-x64:
+    name: Build & verify Windows x64 installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Configure git line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.18.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify desktop typecheck and cross-platform tests
+        shell: pwsh
+        run: |
+          pnpm desktop:typecheck
+          pnpm --dir desktop exec tsx --test tests/windows-compat.test.ts tests/contracts.test.ts tests/electron-security.test.ts tests/main-bootstrap.test.ts tests/app-update-feed.test.ts tests/app-update-download.test.ts
+          uv run --frozen --project services/media-crawler pytest -q desktop/tests/test_frozen_sidecar_entrypoint.py
+
+      - name: Package & verify Windows x64 NSIS installer
+        shell: pwsh
+        env:
+          SHENSI_REMOTE_ORIGIN: ${{ inputs.remote_origin || 'https://app.shensi.me' }}
+          SHENSI_PACKAGE_MODE: development
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          UV_HTTP_TIMEOUT: "600"
+          npm_config_network_timeout: "600000"
+        run: pnpm desktop:package:win
+
+      - name: Upload Windows installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: shensi-windows-x64-installer
+          path: |
+            dist/desktop/windows/*.exe
+            dist/desktop/windows/SHA256SUMS
+            dist/desktop/windows/desktop-build-manifest.json
+            dist/desktop/windows/desktop-build-manifest.sha256.txt
+            dist/desktop/windows/desktop-config.json
+          if-no-files-found: error
+          retention-days: 30

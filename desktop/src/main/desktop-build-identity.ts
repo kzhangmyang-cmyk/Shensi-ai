@@ -62,12 +62,14 @@ export function decodeDesktopBuildManifest(text: string): DesktopBuildManifest {
   } catch { throw invalid(); }
 }
 
+const isWindows = () => process.platform === "win32";
+
 async function directory(directoryPath: string, privateMode: boolean | "shared" = false): Promise<Stats> {
   if (!path.isAbsolute(directoryPath) || path.resolve(directoryPath) !== directoryPath
     || await fs.realpath(directoryPath) !== directoryPath) throw invalid();
   const info = await fs.lstat(directoryPath);
   if (!info.isDirectory() || info.isSymbolicLink()
-    || (privateMode && ((!process.getuid || info.uid !== process.getuid())
+    || (!isWindows() && privateMode && ((!process.getuid || info.uid !== process.getuid())
       || (privateMode === "shared" ? (info.mode & 0o7022) !== 0 : (info.mode & 0o7777) !== 0o700)))) throw invalid();
   return info;
 }
@@ -78,16 +80,17 @@ function same(left: Stats, right: Stats): boolean {
 async function readManifest(manifestPath: string): Promise<{ manifest: DesktopBuildManifest; digest: string }> {
   const parent = path.dirname(manifestPath);
   const parentInfo = await directory(parent);
-  const handle = await fs.open(manifestPath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  const openFlags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (isWindows() ? 0 : (constants.O_NONBLOCK ?? 0));
+  const handle = await fs.open(manifestPath, openFlags);
   try {
     const before = await handle.stat();
-    if (!before.isFile() || before.nlink !== 1 || (before.mode & 0o7777) !== 0o644 || before.size > MAX_BYTES) throw invalid();
+    if (!before.isFile() || before.nlink !== 1 || (!isWindows() && (before.mode & 0o7777) !== 0o644) || before.size > MAX_BYTES) throw invalid();
     const buffer = Buffer.alloc(MAX_BYTES + 1);
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
     const after = await handle.stat();
     const named = await fs.lstat(manifestPath);
     const parentAfter = await directory(parent);
-    if (bytesRead !== before.size || !same(before, after) || !same(before, named)
+    if (bytesRead !== before.size || named.isSymbolicLink() || !same(before, after) || !same(before, named)
       || parentInfo.dev !== parentAfter.dev || parentInfo.ino !== parentAfter.ino) throw invalid();
     const bytes = buffer.subarray(0, bytesRead);
     const text = bytes.toString("utf8");

@@ -1,7 +1,7 @@
-import { compareSemver, parseUpdateFeed, sanitizeReleaseText, artifactUrl, type UpdateFeed, type UpdateRelease } from "./app-update.ts";
+import { compareSemver, parseUpdateFeed, sanitizeReleaseText, artifactUrl, UPDATE_PUBLISHER_HOST, type UpdateFeed, type UpdateRelease } from "./app-update.ts";
 
 export function publishDesktopUpdate(existingText: string | null, release: UpdateRelease): string {
-  if (!artifactUrl(release.url) || sanitizeReleaseText(release.notes) !== release.notes
+  if (!artifactUrl(release.url, UPDATE_PUBLISHER_HOST, release.platform) || sanitizeReleaseText(release.notes) !== release.notes
     || sanitizeReleaseText(release.title, 120) !== release.title) throw new Error("release_not_publishable");
   const existing = existingText ? parseUpdateFeed(JSON.parse(existingText)) : { feedVersion: 1 as const, channel: "stable" as const, releases: [] };
   if (!existing) throw new Error("existing_feed_invalid");
