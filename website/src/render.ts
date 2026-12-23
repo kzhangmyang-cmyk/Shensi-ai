@@ -11,11 +11,11 @@ const mark = () => '<svg class="brand-icon" viewBox="265 125 725 640" aria-hidde
 const brand = (l: Locale) => `<a class="brand" href="${localPath(l)}" aria-label="${pick(l, "燊锶首页", "SHENSI home")}">${mark()}<span>燊锶<small>SHENSI</small></span></a>`;
 
 function header(l: Locale, path: string) {
-  const nav = [["/products", "产品展示", "Products"], ["/business", "五大业务", "Businesses"], ["/solutions", "企业方案", "Solutions"], ["/insights", "专业洞察", "Insights"], ["/about", "关于燊锶", "About"]];
+  const nav = [["/products", "产品展示", "Products"], ["/business", "五大业务", "Businesses"], ["/solutions", "企业方案", "Solutions"], ["/insights", "专业洞察", "Insights"], ["/about", "关于燊锶", "About"], ["/download", "下载桌面版", "Download"]];
   return `<a class="skip-link" href="#main">${pick(l, "跳到主要内容", "Skip to content")}</a><header class="header">${brand(l)}<nav class="nav" id="main-nav" aria-label="${pick(l, "主导航", "Main navigation")}">${nav.map(([url, zh, en]) => `<a href="${localPath(l, url)}" ${path.startsWith(url) ? 'aria-current="page"' : ""}>${pick(l, zh, en)}</a>`).join("")}</nav><div class="header-actions"><a class="language" href="${localPath(l === "zh" ? "en" : "zh", path)}" lang="${l === "zh" ? "en" : "zh-CN"}" aria-label="${pick(l, "Switch to English", "切换到中文")}">${pick(l, "EN", "中文")}</a>${button(localPath(l, "/contact"), pick(l, "获取企业方案", "Let’s talk"))}<button class="menu-toggle" aria-controls="main-nav" aria-expanded="false" aria-label="${pick(l, "打开导航", "Open navigation")}"><span></span><span></span></button></div></header>`;
 }
 function footer(l: Locale) {
-  return `<section class="closing"><div class="wrap closing-inner"><div><span class="eyebrow light">SHENSI / A CLEARER WAY FORWARD</span><h2>${pick(l, "让下一步，更有方向。", "A clearer way forward.")}</h2><p>${pick(l, "从你的真实问题出发，一起梳理企业的下一步。", "Start with your real challenges. Shape the next step together.")}</p></div>${button(localPath(l, "/contact"), pick(l, "获取企业方案", "Discuss your needs"), true)}</div></section><footer class="footer wrap"><div class="footer-top">${brand(l)}<p>${pick(l, "以专业连接现在，以数智看见未来。", "Professional perspective. Digital possibilities.")}</p><a class="back-top" href="#top">${pick(l, "返回顶部", "Back to top")} ↑</a></div><nav aria-label="${pick(l, "页脚导航", "Footer navigation")}">${businesses.map(b => `<a href="${localPath(l, `/business/${b.slug}`)}">${name(l, b)}</a>`).join("")}<a href="${localPath(l, "/contact")}">${pick(l, "客户咨询", "Contact")}</a></nav><div class="footer-bottom"><span>© ${new Date().getFullYear()} SHENSI 燊锶</span><a href="${localPath(l, "/privacy")}">${pick(l, "隐私说明", "Privacy notice")}</a><button class="motion-toggle" aria-pressed="false">${pick(l, "关闭动态效果", "Pause motion")}</button></div></footer>`;
+  return `<section class="closing"><div class="wrap closing-inner"><div><span class="eyebrow light">SHENSI / A CLEARER WAY FORWARD</span><h2>${pick(l, "让下一步，更有方向。", "A clearer way forward.")}</h2><p>${pick(l, "从你的真实问题出发，一起梳理企业的下一步。", "Start with your real challenges. Shape the next step together.")}</p></div>${button(localPath(l, "/contact"), pick(l, "获取企业方案", "Discuss your needs"), true)}</div></section><footer class="footer wrap"><div class="footer-top">${brand(l)}<p>${pick(l, "以专业连接现在，以数智看见未来。", "Professional perspective. Digital possibilities.")}</p><a class="back-top" href="#top">${pick(l, "返回顶部", "Back to top")} ↑</a></div><nav aria-label="${pick(l, "页脚导航", "Footer navigation")}">${businesses.map(b => `<a href="${localPath(l, `/business/${b.slug}`)}">${name(l, b)}</a>`).join("")}<a href="${localPath(l, "/download")}">${pick(l, "下载桌面版", "Download")}</a><a href="${localPath(l, "/contact")}">${pick(l, "客户咨询", "Contact")}</a></nav><div class="footer-bottom"><span>© ${new Date().getFullYear()} SHENSI 燊锶</span><a href="${localPath(l, "/privacy")}">${pick(l, "隐私说明", "Privacy notice")}</a><button class="motion-toggle" aria-pressed="false">${pick(l, "关闭动态效果", "Pause motion")}</button></div></footer>`;
 }
 function hero(l: Locale) {
   return `<section class="hero-scroll"><div class="hero"><img class="hero-landscape" src="/assets/mountains-v2.png" alt="" fetchpriority="high"/><canvas class="hero-particles" aria-hidden="true"></canvas><div class="hero-content"><div class="brand-orbit" aria-hidden="true"><div class="orbit orbit-one"><i></i></div><div class="orbit orbit-two"><i></i></div><div class="orbit orbit-three"><i></i></div><div class="logo-glass"><img src="/assets/shensi-logo.png" alt="" width="1254" height="1254"/><span class="core-pulse"></span></div></div><h1 class="hero-title">${pick(l, "让企业经营", "Build a business")}<br/><em>${pick(l, "更清晰，更稳健。", "with clarity & confidence.")}</em></h1><p class="hero-description">${pick(l, "以数智连接效率，以专业支持决策。<br class=mobile-break/>陪伴企业从当下的经营，走向长远的增长。", "Digital intelligence for efficiency. Professional insight for decisions.<br/>Supporting your business today, and its growth tomorrow.")}</p><div class="hero-buttons">${button(localPath(l, "/contact"), pick(l, "获取企业方案", "Find your solution"))}${button("#business-story", pick(l, "查看五大业务", "Explore our businesses"), true)}</div><div class="hero-disciplines">${businesses.map(b => `<a href="${localPath(l, `/business/${b.slug}`)}">${pick(l, b.zh, b.en)}</a>`).join('<span>·</span>')}</div></div><a class="scroll-cue" href="#business-story" aria-label="${pick(l, "向下探索五大业务", "Scroll to our businesses")}"><span></span><small>SCROLL TO EXPLORE</small></a></div></section>`;
@@ -60,12 +60,54 @@ function contact(l: Locale) {
 function privacy(l: Locale) {
   return pageHero(l,pick(l,"隐私说明","Privacy notice"),pick(l,"你的信息，用于回应你的需求。","Your information, used to respond to you."),pick(l,"官网咨询表单信息处理说明","How this website handles inquiry information"))+`<article class="section wrap prose"><h2>${pick(l,"收集与用途","Collection and purpose")}</h2><p>${pick(l,"咨询表单收集姓名、企业名称、邮箱、行业、需求类型及你主动填写的需求说明，仅用于了解和回复本次企业咨询。不将咨询授权视为订阅营销信息。","The form collects your name, company, email, industry, inquiry type and the message you provide, solely to understand and respond to your inquiry. Consent to an inquiry does not subscribe you to marketing.")}</p><h2>${pick(l,"发送与保存","Delivery and retention")}</h2><p>${pick(l,"配置邮件服务后，咨询会发送至运营者指定的收件邮箱。官网不在浏览器持久保存表单内容，也不建立咨询数据库；未配置邮件服务时不会显示发送成功。收件方应仅在处理咨询所需期间保存内容。当前未启用 CRM 同步。","When email delivery is configured, inquiries are sent to the operator’s designated mailbox. This website does not persist form content in your browser or maintain an inquiry database. Unconfigured delivery does not produce a success receipt. Recipients should retain information only as needed to address the inquiry. CRM synchronization is not enabled.")}</p><h2>${pick(l,"技术信息","Technical information")}</h2><p>${pick(l,"服务端为防止滥用，短暂使用连接 IP 记录请求次数，十分钟窗口过后清理。不将表单正文写入应用日志；未接入第三方统计或广告追踪。主机与邮件提供商可能依据各自服务约定处理必要的传输日志。","For abuse prevention, the server temporarily counts requests using the connection IP and clears expired ten-minute windows. Form bodies are not written to application logs. No third-party analytics or advertising trackers are integrated. Hosting and email providers may process necessary transport logs under their service terms.")}</p><h2>${pick(l,"你的选择","Your choices")}</h2><p>${pick(l,"你可以不提交咨询。在收到邮件回复后，可直接回复请求更正或删除咨询信息。正式公开上线前，运营者须补充可直接联系的隐私责任人、邮箱和具体保存期限。","Submitting an inquiry is optional. After receiving an email reply, you can reply directly to request correction or deletion. Before public launch, the operator must publish a directly reachable privacy contact, email address and a specific retention period.")}</p></article>`;
 }
+function downloadPage(l: Locale) {
+  const macUrl = "https://www.shensi.me/downloads/Shensi-0.2.0-arm64.dmg";
+  const winUrl = "https://www.shensi.me/downloads/Shensi-0.2.0-x64.exe";
+  return pageHero(
+    l,
+    pick(l, "下载桌面版", "Download desktop app"),
+    pick(l, "下载燊锶桌面版。", "Download Shensi Desktop."),
+    pick(
+      l,
+      "同时提供 macOS（Apple 芯片）与 Windows（64 位）桌面客户端，连接云端经营工作台与本机协同能力。",
+      "Available for macOS (Apple silicon) and Windows (64-bit), connecting your cloud workspace with local desktop capabilities."
+    )
+  ) + `<section class="section wrap download-section">
+    <div class="download-grid">
+      <article class="download-card">
+        <span class="eyebrow">MACOS · APPLE SILICON</span>
+        <h2>${pick(l, "macOS（Apple 芯片）", "macOS (Apple silicon)")}</h2>
+        <p class="download-meta">${pick(l, "版本 0.2.0 · 支持 M1 / M2 / M3 / M4 · macOS 13.0 及以上 · DMG", "Version 0.2.0 · M1 / M2 / M3 / M4 · macOS 13.0+ · DMG")}</p>
+        <p>${pick(l, "内置快速启动、应用内版本检查与本机获客协同引擎。打开 DMG 后将 Shensi 拖入“应用程序”文件夹即可使用。", "Includes fast startup, in-app update checks and the local acquisition sidecar. Open the DMG and drag Shensi into Applications.")}</p>
+        <div class="download-actions">${button(macUrl, pick(l, "下载 macOS 版", "Download for macOS"))}</div>
+        <p class="download-note">${pick(l, "首次打开提示：当前安装包尚未经过 Apple 公证，如系统拦截，请前往“系统设置 → 隐私与安全性”点击“仍要打开”。", "First launch note: this build is not yet Apple-notarized. If macOS blocks it, open System Settings → Privacy & Security and choose Open Anyway.")}</p>
+      </article>
+      <article class="download-card">
+        <span class="eyebrow">WINDOWS · 64-BIT (X64)</span>
+        <h2>${pick(l, "Windows（64 位）", "Windows (64-bit)")}</h2>
+        <p class="download-meta">${pick(l, "版本 0.2.0 · 支持 Windows 10 / 11（x64）· EXE 安装向导", "Version 0.2.0 · Windows 10 / 11 (x64) · EXE installer")}</p>
+        <p>${pick(l, "支持自定义安装目录、桌面快捷方式、应用内更新检查与本机协同引擎。双击安装包按向导即可完成安装。", "Supports custom install directory, desktop shortcut, in-app update checks and local desktop sidecar. Run the EXE installer to get started.")}</p>
+        <div class="download-actions">${button(winUrl, pick(l, "下载 Windows 版", "Download for Windows"))}</div>
+        <p class="download-note">${pick(l, "首次安装提示：当前安装包尚未配置代码签名证书，如 Windows SmartScreen 弹出提示，点击“更多信息 → 仍要运行”即可继续。", "First install note: this build is not yet code-signed. If Windows SmartScreen prompts, click More info → Run anyway to proceed.")}</p>
+      </article>
+    </div>
+    <div class="output-panel download-tips">
+      <h3>${pick(l, "更新与账号说明", "Updates & account notes")}</h3>
+      <ul>
+        <li>${pick(l, "桌面客户端默认连接线上服务 https://app.shensi.me，使用已开通的企业工作区账号即可登录。", "The desktop client connects to https://app.shensi.me using your authorized enterprise workspace account.")}</li>
+        <li>${pick(l, "v0.2.0 已内置应用内“检查更新”入口，后续新版本可在软件内直接下载并进行 SHA-256 完整性校验。", "v0.2.0 includes an in-app update checker that verifies installer downloads with SHA-256 before installation.")}</li>
+        <li>${pick(l, "如需开通账号、企业私有部署或安装协助，欢迎通过客户咨询页面联系我们。", "Contact us through the inquiry page for workspace onboarding, private deployment or installation support.")}</li>
+      </ul>
+      <div class="page-actions">${button(localPath(l, "/contact"), pick(l, "联系安装与开通支持", "Request onboarding support"), true)}</div>
+    </div>
+  </section>`;
+}
 export function pageMeta(pathname: string) {
   const {locale:l,path,exists}=routeInfo(pathname);
   const business=businesses.find(b=>path===`/business/${b.slug}`);
   const product = productPages.find(p=>path===`/products/${p.slug}`);
   const topicIndex = topicSlugs.findIndex(slug=>path===`/insights/${slug}`);
-  const title = product ? txt(l,product.title) : topicIndex>=0 ? insightTopics[topicIndex][l==="zh"?0:1] : business ? name(l,business) : ({"/":pick(l,"让企业经营更清晰、更稳健","Clarity & confidence for business"),"/products":pick(l,"产品展示","Products"),"/business":pick(l,"五大业务","Our businesses"),"/solutions":pick(l,"企业解决方案","Business solutions"),"/insights":pick(l,"专业洞察","Insights"),"/about":pick(l,"关于燊锶","About SHENSI"),"/contact":pick(l,"客户咨询","Contact"),"/privacy":pick(l,"隐私说明","Privacy notice")} as Record<string,string>)[path] || pick(l,"页面不存在","Page not found");
+  const title = product ? txt(l,product.title) : topicIndex>=0 ? insightTopics[topicIndex][l==="zh"?0:1] : business ? name(l,business) : ({"/":pick(l,"让企业经营更清晰、更稳健","Clarity & confidence for business"),"/products":pick(l,"产品展示","Products"),"/business":pick(l,"五大业务","Our businesses"),"/solutions":pick(l,"企业解决方案","Business solutions"),"/insights":pick(l,"专业洞察","Insights"),"/about":pick(l,"关于燊锶","About SHENSI"),"/download":pick(l,"下载桌面版","Download desktop app"),"/contact":pick(l,"客户咨询","Contact"),"/privacy":pick(l,"隐私说明","Privacy notice")} as Record<string,string>)[path] || pick(l,"页面不存在","Page not found");
   return { title:`${title} | 燊锶 SHENSI`, description:business ? txt(l,business.intro) : pick(l,"燊锶连接数智、沙盘、财智、智库与外贸，为企业提供清晰的经营路径与专业支持。","SHENSI connects digital intelligence, simulation, learning, advisory and global trade to support clearer business decisions."), locale:l, path, exists };
 }
 export function renderPage(pathname: string, options: { staticContact?: boolean } = {}) {
@@ -81,6 +123,7 @@ export function renderPage(pathname: string, options: { staticContact?: boolean 
   else if(path==="/solutions") body=pageHero(l,pick(l,"企业解决方案","Solutions"),pick(l,"围绕你的目标，<br/>组合专业的力量。","The right expertise.<br/>Around your goals."),pick(l,"从企业当下最需要解决的问题出发，匹配合适的业务组合。","Connect your most pressing business challenge with the right combination of expertise."))+selector(l,true)+collaborationPath(l)+trust(l);
   else if(path==="/insights") body=pageHero(l,pick(l,"专业洞察","Insights"),pick(l,"更深的思考，<br/>更清晰的方向。","A deeper perspective.<br/>A clearer direction."),pick(l,"持续关注企业经营、专业判断与长期成长。","Exploring business, professional judgment and long-term growth."))+insights(l,true);
   else if(path==="/about") body=pageHero(l,pick(l,"关于燊锶","About SHENSI"),pick(l,"以专业连接现在，<br/>以数智看见未来。","Expertise for today.<br/>Intelligence for tomorrow."),pick(l,"燊锶围绕企业经营，连接数字化工具、专业知识与更广阔的市场。","SHENSI connects digital tools, professional knowledge and wider markets around business needs."))+`<section class="section wrap about-statement"><span class="eyebrow">OUR PERSPECTIVE</span><h2>${pick(l,"经营很复杂。<br/>下一步，可以更清晰。","Business is complex.<br/>Your next step can be clearer.")}</h2><p>${pick(l,"我们以数智、沙盘、财智、智库与外贸五大业务为框架，从真实问题出发，梳理目标、厘清路径，把工具与专业支持放在适合的位置。","Our five business areas — digital intelligence, simulation, finance learning, expert advisory and trade — start with real problems, clear goals and practical pathways.")}</p></section>`+collaborationPath(l)+productDirectory(l)+trust(l);
+  else if(path==="/download") body=downloadPage(l);
   else if(path==="/contact") body=options.staticContact ? staticContact(l) : contact(l);
   else if(path==="/privacy") body=options.staticContact ? staticPrivacy(l) : privacy(l);
   return `${header(l,path)}<main id="main" tabindex="-1">${body}</main>${footer(l)}`;

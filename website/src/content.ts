@@ -17,7 +17,7 @@ export const goals = [
   { id: "global", zh: "海外增长", en: "Overseas growth", pair: [4, 3], text: ["梳理市场与供应链需求，用专业研究支持海外业务方向。", "Define market and supply-chain needs, with professional research to support your overseas direction."] },
 ];
 export const insightTopics = [["经营与数智", "Business & digital intelligence", "关注 AI、数据与企业经营的真实连接。", "Exploring the practical connection between AI, data and business."], ["财税与政策", "Finance, tax & policy", "理解政策背景，关注专业判断的适用边界。", "Understanding policy context and where professional judgments apply."], ["组织与增长", "People & growth", "从团队能力到市场拓展，讨论可持续的成长。", "From team capabilities to new markets: exploring sustainable growth."]];
-export const paths = ["/", "/business", ...businesses.map(b => `/business/${b.slug}`), "/products", ...productPages.map(p=>`/products/${p.slug}`), "/solutions", "/insights", ...topicSlugs.map(slug=>`/insights/${slug}`), "/about", "/contact", "/privacy"];
+export const paths = ["/", "/business", ...businesses.map(b => `/business/${b.slug}`), "/products", ...productPages.map(p=>`/products/${p.slug}`), "/solutions", "/insights", ...topicSlugs.map(slug=>`/insights/${slug}`), "/about", "/download", "/contact", "/privacy"];
 export function routeInfo(pathname: string) {
   const normalized = pathname.replace(/\/+$/, "") || "/";
   const locale: Locale = /^\/en(?:\/|$)/.test(normalized) ? "en" : "zh";
