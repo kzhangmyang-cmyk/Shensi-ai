@@ -77,7 +77,7 @@ function downloadPage(l: Locale) {
       <article class="download-card">
         <span class="eyebrow">MACOS · APPLE SILICON</span>
         <h2>${pick(l, "macOS（Apple 芯片）", "macOS (Apple silicon)")}</h2>
-        <p class="download-meta">${pick(l, "版本 0.2.0 · 支持 M1 / M2 / M3 / M4 · macOS 13.0 及以上 · DMG", "Version 0.2.0 · M1 / M2 / M3 / M4 · macOS 13.0+ · DMG")}</p>
+        <p class="download-meta">${pick(l, "版本 0.2.0 · 支持 M1 / M2 / M3 / M4 · macOS 13.0 及以上 · DMG（约 445 MB）", "Version 0.2.0 · M1 / M2 / M3 / M4 · macOS 13.0+ · DMG (~445 MB)")}</p>
         <p>${pick(l, "内置快速启动、应用内版本检查与本机获客协同引擎。打开 DMG 后将 Shensi 拖入“应用程序”文件夹即可使用。", "Includes fast startup, in-app update checks and the local acquisition sidecar. Open the DMG and drag Shensi into Applications.")}</p>
         <div class="download-actions">${button(macUrl, pick(l, "下载 macOS 版", "Download for macOS"))}</div>
         <p class="download-note">${pick(l, "首次打开提示：当前安装包尚未经过 Apple 公证，如系统拦截，请前往“系统设置 → 隐私与安全性”点击“仍要打开”。", "First launch note: this build is not yet Apple-notarized. If macOS blocks it, open System Settings → Privacy & Security and choose Open Anyway.")}</p>
@@ -85,7 +85,7 @@ function downloadPage(l: Locale) {
       <article class="download-card">
         <span class="eyebrow">WINDOWS · 64-BIT (X64)</span>
         <h2>${pick(l, "Windows（64 位）", "Windows (64-bit)")}</h2>
-        <p class="download-meta">${pick(l, "版本 0.2.0 · 支持 Windows 10 / 11（x64）· EXE 安装向导", "Version 0.2.0 · Windows 10 / 11 (x64) · EXE installer")}</p>
+        <p class="download-meta">${pick(l, "版本 0.2.0 · 支持 Windows 10 / 11（x64）· EXE 安装向导（约 369 MB）", "Version 0.2.0 · Windows 10 / 11 (x64) · EXE installer (~369 MB)")}</p>
         <p>${pick(l, "支持自定义安装目录、桌面快捷方式、应用内更新检查与本机协同引擎。双击安装包按向导即可完成安装。", "Supports custom install directory, desktop shortcut, in-app update checks and local desktop sidecar. Run the EXE installer to get started.")}</p>
         <div class="download-actions">${button(winUrl, pick(l, "下载 Windows 版", "Download for Windows"))}</div>
         <p class="download-note">${pick(l, "首次安装提示：当前安装包尚未配置代码签名证书，如 Windows SmartScreen 弹出提示，点击“更多信息 → 仍要运行”即可继续。", "First install note: this build is not yet code-signed. If Windows SmartScreen prompts, click More info → Run anyway to proceed.")}</p>
