@@ -9,13 +9,23 @@ import { resolveSidecarCommand, SidecarProcessManager } from "../src/main/sideca
 import { createMainWindow } from "../src/main/create-window.ts";
 
 test("resolveSidecarCommand selects shensi-sidecar.exe on win32 production", () => {
+  const winResources = path.join("/App", "resources");
+  const macResources = path.join("/App", "Resources");
   assert.deepEqual(
-    resolveSidecarCommand({ environment: "production", resourcesPath: "/App/resources", platform: "win32" }),
-    { file: "/App/resources/sidecar/shensi-sidecar.exe", args: [], cwd: "/App/resources/sidecar" },
+    resolveSidecarCommand({ environment: "production", resourcesPath: winResources, platform: "win32" }),
+    {
+      file: path.join(winResources, "sidecar", "shensi-sidecar.exe"),
+      args: [],
+      cwd: path.join(winResources, "sidecar"),
+    },
   );
   assert.deepEqual(
-    resolveSidecarCommand({ environment: "production", resourcesPath: "/App/Resources", platform: "darwin" }),
-    { file: "/App/Resources/sidecar/shensi-sidecar", args: [], cwd: "/App/Resources/sidecar" },
+    resolveSidecarCommand({ environment: "production", resourcesPath: macResources, platform: "darwin" }),
+    {
+      file: path.join(macResources, "sidecar", "shensi-sidecar"),
+      args: [],
+      cwd: path.join(macResources, "sidecar"),
+    },
   );
 });
 

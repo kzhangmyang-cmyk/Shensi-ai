@@ -15,9 +15,10 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-def make_node(root: Path) -> Path:
-    node = root / "playwright" / "driver" / "node"
-    node.parent.mkdir(parents=True)
+def make_node(root: Path, *, name: str | None = None) -> Path:
+    binary = name or ("node.exe" if os.name == "nt" else "node")
+    node = root / "playwright" / "driver" / binary
+    node.parent.mkdir(parents=True, exist_ok=True)
     node.write_bytes(b"node")
     node.chmod(node.stat().st_mode | stat.S_IXUSR)
     return node
@@ -46,12 +47,17 @@ def test_frozen_node_rejects_missing_non_executable_and_escaping_paths(tmp_path:
     with pytest.raises(RuntimeError, match="missing"):
         MODULE.configure_frozen_node(frozen=True, resource_root=tmp_path, environment={})
     node = make_node(tmp_path)
-    node.chmod(stat.S_IRUSR)
-    with pytest.raises(RuntimeError, match="executable"):
-        MODULE.configure_frozen_node(frozen=True, resource_root=tmp_path, environment={})
+    if os.name != "nt":
+        node.chmod(stat.S_IRUSR)
+        with pytest.raises(RuntimeError, match="executable"):
+            MODULE.configure_frozen_node(frozen=True, resource_root=tmp_path, environment={})
+        node.chmod(stat.S_IRUSR | stat.S_IWUSR)
     outside = make_node(tmp_path.parent / f"{tmp_path.name}-outside")
     node.unlink()
-    node.symlink_to(outside)
+    try:
+        node.symlink_to(outside)
+    except OSError:
+        return
     with pytest.raises(RuntimeError, match="escapes"):
         MODULE.configure_frozen_node(frozen=True, resource_root=tmp_path, environment={})
 
@@ -67,9 +73,7 @@ def test_non_frozen_mode_preserves_path(tmp_path: Path) -> None:
 def test_windows_frozen_node_uses_bundled_exe(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    node = make_node(tmp_path)
-    executable = node.with_suffix(".exe")
-    node.rename(executable)
+    executable = make_node(tmp_path, name="node.exe")
     monkeypatch.setattr(MODULE.sys, "platform", "win32")
     environment = {}
     assert MODULE.configure_frozen_node(
@@ -81,7 +85,7 @@ def test_windows_frozen_node_uses_bundled_exe(
 def test_windows_frozen_node_does_not_fall_back_to_unix_binary(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    make_node(tmp_path)
+    make_node(tmp_path, name="node")
     monkeypatch.setattr(MODULE.sys, "platform", "win32")
     with pytest.raises(RuntimeError, match="missing"):
         MODULE.configure_frozen_node(frozen=True, resource_root=tmp_path, environment={})
