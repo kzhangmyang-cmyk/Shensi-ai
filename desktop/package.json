@@ -1,7 +1,7 @@
 {
   "name": "shensi-desktop",
-  "version": "0.2.0",
-  "description": "Shensi secure macOS desktop client",
+  "version": "0.3.0",
+  "description": "Shensi secure cross-platform desktop client",
   "author": "Shensi",
   "private": true,
   "type": "module",

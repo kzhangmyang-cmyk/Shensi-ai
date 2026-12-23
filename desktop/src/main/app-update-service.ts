@@ -2,9 +2,10 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import {
   DESKTOP_RELEASE, manualInstallInstructions, parseUpdateFeed, selectUpdate, UPDATE_FEED_URL, UPDATE_PUBLISHER_HOST,
-  type InstalledRelease, type PublicUpdateState, type UpdatePhase, type UpdateProgress, type UpdateRelease
+  type InstalledRelease, type PublicUpdateState, type UpdateInstallMode, type UpdatePhase, type UpdateProgress, type UpdateRelease
 } from "../shared/app-update.ts";
 import { downloadVerifiedArtifact, UpdateDownloadError } from "./app-update-download.ts";
+import { UpdateInstallError } from "./app-update-installer.ts";
 
 const ERROR_TEXT: Record<string, string> = {
   cancelled: "下载已取消。",
@@ -14,7 +15,11 @@ const ERROR_TEXT: Record<string, string> = {
   hash: "安装包校验失败，已删除未完成文件。",
   untrusted: "发布地址不在允许的下载域名内。",
   feed: "更新清单无法读取。",
-  platform: "没有适用于当前系统的安装包。"
+  platform: "没有适用于当前系统的安装包。",
+  manifest_mismatch: "安装包内容校验未通过，已中止自动替换。",
+  mount_failed: "挂载或解压安装包失败，可点击打开文件位置手动安装。",
+  spawn_failed: "启动安装程序失败，可点击打开文件位置手动安装。",
+  unsupported: "当前环境不支持自动覆盖安装，已改为打开安装包。"
 };
 
 export function createAppUpdateService(options: {
@@ -23,7 +28,10 @@ export function createAppUpdateService(options: {
   feedUrl?: string;
   allowedHost?: string;
   allowInsecureLoopback?: boolean;
+  automaticInstallSupported?: boolean;
+  installMode?: UpdateInstallMode;
   fetchImpl?: typeof fetch;
+  install?: (input: { filePath: string; release: UpdateRelease }) => Promise<void>;
   reveal?: (filePath: string) => Promise<void>;
   onState?: (state: PublicUpdateState) => void;
 }) {
@@ -37,8 +45,12 @@ export function createAppUpdateService(options: {
   let abort: AbortController | null = null;
   let flight: Promise<void> | null = null;
 
-  const installMode = options.installed.platform === "win32" ? "manual-exe" : "manual-dmg";
   const targetPlatform = options.installed.platform === "win32" ? "win32" : "darwin";
+  const automaticInstallSupported = options.automaticInstallSupported ?? false;
+  const installMode: UpdateInstallMode = options.installMode
+    ?? (automaticInstallSupported
+      ? (targetPlatform === "win32" ? "auto-exe-installer" : "auto-dmg-swap")
+      : (targetPlatform === "win32" ? "manual-exe" : "manual-dmg"));
   const supportedPlatform = options.installed.platform === "darwin" || options.installed.platform === "win32";
 
   const snapshot = (): PublicUpdateState => ({
@@ -52,9 +64,9 @@ export function createAppUpdateService(options: {
     progress,
     error,
     fileName: verified?.fileName ?? null,
-    automaticInstallSupported: false,
+    automaticInstallSupported,
     installMode,
-    instructions: verified ? manualInstallInstructions(verified.fileName, targetPlatform) : null
+    instructions: verified ? manualInstallInstructions(verified.fileName, targetPlatform, automaticInstallSupported) : null
   });
   const publish = () => { options.onState?.(snapshot()); return snapshot(); };
   const fail = (code: string) => {
@@ -77,21 +89,28 @@ export function createAppUpdateService(options: {
   return {
     getState: snapshot,
     identity: () => ({ ...DESKTOP_RELEASE, buildManifestSha256: options.installed.buildManifestSha256 }),
-    async check() {
-      if (flight) return snapshot();
-      phase = "checking";
-      error = null;
-      publish();
+    async check(checkOptions?: { silent?: boolean }) {
+      const silent = checkOptions?.silent === true;
+      if (flight || phase === "installing") return snapshot();
+      if (silent && (phase === "available" || phase === "verified")) return snapshot();
+      if (!silent) {
+        phase = "checking";
+        error = null;
+        publish();
+      }
       try {
         const next = await loadFeed();
+        if (silent && !next) return snapshot();
         release = next;
         verified = null;
         phase = next ? "available" : "current";
+        error = null;
         if (!next && !supportedPlatform) {
           phase = "failed";
           error = ERROR_TEXT.platform!;
         }
       } catch {
+        if (silent) return snapshot();
         return fail("feed");
       }
       return publish();
@@ -150,6 +169,27 @@ export function createAppUpdateService(options: {
     retry() {
       if (flight) return Promise.resolve(snapshot());
       return release ? this.download() : this.check();
+    },
+    async install() {
+      if (flight || phase === "installing" || !verified || !release) return snapshot();
+      if (!options.install) {
+        await options.reveal?.(verified.filePath);
+        return snapshot();
+      }
+      phase = "installing";
+      error = null;
+      publish();
+      try {
+        await options.install({ filePath: verified.filePath, release });
+        if (!automaticInstallSupported) {
+          phase = "verified";
+          publish();
+        }
+        return snapshot();
+      } catch (reason: unknown) {
+        const code = reason instanceof UpdateInstallError ? reason.code : "spawn_failed";
+        return fail(code);
+      }
     },
     async reveal() {
       if (!verified) return snapshot();

@@ -311,7 +311,7 @@
 .demo-settings-location { padding: 6px 9px; border: 1px solid var(--replica-line-soft); border-radius: 999px; color: var(--appearance-text-secondary, #a8b2ab); font-size: 9px; white-space: nowrap; }
 .demo-settings-runtime { grid-column: 1 / -1; }
 .real-settings-workspace { display: grid; min-width: 0; gap: 14px; }
-.real-settings-page-heading { display: grid; min-height: 60px; align-content: start; gap: 5px; margin-top: -10px; padding: 0 3px; }
+.real-settings-page-heading { display: grid; min-height: 52px; align-content: start; gap: 5px; margin-top: 0; padding: 4px 3px 0; }
 .real-settings-page-heading :is(h2, p) { margin: 0; }
 .real-settings-page-heading h2 { color: var(--replica-text); font-size: 25px; font-weight: 730; letter-spacing: -0.04em; line-height: 1.24; }
 .real-settings-page-heading p { color: var(--replica-muted); font-size: 12px; line-height: 1.45; }

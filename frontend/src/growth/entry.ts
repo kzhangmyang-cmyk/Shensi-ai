@@ -134,7 +134,10 @@ export function startGrowthWhenRequested(): void {
         searchRegion.hidden = !toolbar.showToolbar;
         searchRegion.style.display = toolbar.showToolbar ? "" : "none";
       }
-      if (searchInput && toolbar.showToolbar) searchInput.placeholder = toolbar.searchPlaceholder;
+      if (searchInput && toolbar.showToolbar) {
+        searchInput.placeholder = toolbar.searchPlaceholder;
+        searchInput.setAttribute("aria-label", toolbar.searchPlaceholder);
+      }
       if (primaryAction) {
         primaryAction.hidden = !toolbar.showToolbar;
         primaryAction.style.display = toolbar.showToolbar ? "" : "none";
@@ -145,16 +148,19 @@ export function startGrowthWhenRequested(): void {
         button.removeAttribute("aria-current");
       });
     } else {
-      if (searchRegion) {
+      const isSettings = shells.some((shell) => shell.classList.contains("is-settings-route"));
+      if (searchRegion && !isSettings) {
         searchRegion.hidden = false;
         searchRegion.style.display = "";
       }
-      if (primaryAction) {
+      if (primaryAction && !isSettings) {
         primaryAction.hidden = false;
         primaryAction.style.display = "";
       }
       activeGrowthHash = null;
     }
+    const growthGroup = document.querySelector<HTMLDetailsElement>("#replicaGrowthNav");
+    if (growthGroup && route) growthGroup.open = true;
     document.querySelectorAll<HTMLElement>("[data-growth-nav]").forEach((link) => {
       const active = link.dataset.growthRoute === route?.name;
       link.classList.toggle("active", active);

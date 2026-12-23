@@ -77,6 +77,31 @@ export function mountSettingsPage(
   const greeting = mountGreetingSettings(host, options.voiceBridge);
   const navigation = [...host.querySelectorAll<HTMLButtonElement>("[data-settings-target]")];
   const voiceCheck = host.querySelector<HTMLButtonElement>("[data-settings-voice-check]");
+  const updateButton = host.querySelector<HTMLButtonElement>("[data-settings-check-update]");
+  const updateVersionNode = host.querySelector<HTMLElement>("[data-settings-app-version]");
+  const updateBridge = typeof window !== "undefined"
+    ? (window as Window & { shensiAppUpdate?: { getState(): Promise<{ installedVersion: string; availableVersion: string | null; phase: string }> } }).shensiAppUpdate
+    : undefined;
+  if (updateVersionNode) {
+    if (updateBridge) {
+      updateVersionNode.textContent = "正在读取版本…";
+      void updateBridge.getState().then((state) => {
+        if (disposed) return;
+        updateVersionNode.textContent = state.availableVersion && (state.phase === "available" || state.phase === "verified")
+          ? `v${state.installedVersion} → 有新版 v${state.availableVersion}`
+          : state.installedVersion ? `当前 v${state.installedVersion}` : "桌面端已就绪";
+      }).catch(() => {
+        if (!disposed) updateVersionNode.textContent = "桌面端已就绪";
+      });
+    } else {
+      updateVersionNode.textContent = "浏览器预览模式";
+      if (updateButton) updateButton.disabled = true;
+    }
+  }
+  const onCheckUpdate = (): void => {
+    host.ownerDocument.dispatchEvent(new CustomEvent("shensi:open-app-update"));
+  };
+  updateButton?.addEventListener("click", onCheckUpdate);
   let disposed = false;
   let voiceStatusVersion = 0;
 
@@ -161,6 +186,7 @@ export function mountSettingsPage(
       greeting.dispose();
       handlers.forEach(({ button, handler }) => button.removeEventListener("click", handler));
       voiceCheck?.removeEventListener("click", checkVoice);
+      updateButton?.removeEventListener("click", onCheckUpdate);
     }
   };
 }

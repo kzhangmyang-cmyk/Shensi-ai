@@ -1,7 +1,7 @@
 /** Identity of this source tree. 0.1.0 was reused by unrelated packages, so order is releaseSequence. */
 export const DESKTOP_RELEASE = Object.freeze({
-  version: "0.2.0",
-  releaseSequence: 1,
+  version: "0.3.0",
+  releaseSequence: 2,
   channel: "stable" as const
 });
 
@@ -9,6 +9,7 @@ export const UPDATE_CHANNELS = Object.freeze({
   getState: "shensi:update:get-state",
   check: "shensi:update:check",
   download: "shensi:update:download",
+  install: "shensi:update:install",
   cancel: "shensi:update:cancel",
   retry: "shensi:update:retry",
   reveal: "shensi:update:reveal",
@@ -29,7 +30,7 @@ const EXE_NAME = /^Shensi-[0-9A-Za-z._+-]{1,80}\.exe$/u;
 
 export type DesktopPlatform = "darwin" | "win32";
 export type DesktopArch = "arm64" | "x64";
-export type UpdateInstallMode = "manual-dmg" | "manual-exe";
+export type UpdateInstallMode = "auto-dmg-swap" | "auto-exe-installer" | "manual-dmg" | "manual-exe";
 
 export interface UpdateRelease {
   releaseSequence: number;
@@ -65,7 +66,7 @@ export interface UpdateProgress {
   total: number | null;
 }
 
-export type UpdatePhase = "idle" | "checking" | "current" | "available" | "downloading" | "verifying" | "verified" | "failed";
+export type UpdatePhase = "idle" | "checking" | "current" | "available" | "downloading" | "verifying" | "verified" | "installing" | "failed";
 
 export interface PublicUpdateState {
   phase: UpdatePhase;
@@ -78,7 +79,7 @@ export interface PublicUpdateState {
   progress: UpdateProgress | null;
   error: string | null;
   fileName: string | null;
-  automaticInstallSupported: false;
+  automaticInstallSupported: boolean;
   installMode: UpdateInstallMode;
   instructions: string | null;
 }
@@ -208,9 +209,18 @@ export function selectUpdate(installed: InstalledRelease, feed: UpdateFeed): Upd
   return candidates[0] ?? null;
 }
 
-export function manualInstallInstructions(fileName: string, platform: DesktopPlatform = "darwin"): string {
-  if (platform === "win32") {
-    return `已校验 ${fileName}。当前 Windows 安装包未经过代码签名，应用不会自动替换正在运行的程序。请退出 Shensi，双击运行这个安装包（.exe）按向导完成覆盖安装。`;
+export function manualInstallInstructions(
+  fileName: string,
+  platform: DesktopPlatform = "darwin",
+  automaticInstallSupported = false
+): string {
+  if (automaticInstallSupported) {
+    return platform === "win32"
+      ? `已完成 ${fileName} 完整性校验。点击“立即安装并重启”后，软件将自动退出、覆盖安装新版并重新启动，无需再去官网下载。`
+      : `已完成 ${fileName} 完整性校验。点击“立即安装并重启”后，软件将自动校验并替换当前应用，随后自动重启进入新版，无需再去官网下载。`;
   }
-  return `已校验 ${fileName}。当前安装包是 ad-hoc 签名，没有 Developer ID，也没有公证，应用不能替换正在运行的程序。请退出 Shensi，打开这个 DMG，把 Shensi 拖到“应用程序”文件夹后再打开。`;
+  if (platform === "win32") {
+    return `已校验 ${fileName}。点击“打开安装包”或在资源管理器中双击运行（.exe）即可按向导完成覆盖安装。`;
+  }
+  return `已校验 ${fileName}。当前应用未位于可写的“应用程序”目录，无法自动覆盖。请点击“打开安装包”，退出 Shensi 后将其拖入“应用程序”文件夹即可。`;
 }

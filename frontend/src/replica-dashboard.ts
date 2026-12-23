@@ -356,6 +356,12 @@ if (replica) {
         toolButton.classList.toggle("active");
         showToast("任务顺序已调整");
       }
+      if (tool === "view") {
+        const compact = taskGroups?.classList.toggle("is-compact-view") ?? false;
+        toolButton.classList.toggle("active", !compact);
+        toolButton.title = compact ? "紧凑视图" : "列表视图";
+        showToast(compact ? "已切换为紧凑列表" : "已切换为标准列表");
+      }
       return;
     }
 
@@ -622,13 +628,25 @@ if (replica) {
     if (typeof message === "string" && message.trim()) showToast(message.trim());
   });
 
+  const searchShortcutBadge = document.querySelector<HTMLElement>(".replica-search kbd");
+  if (searchShortcutBadge && typeof navigator !== "undefined" && /win/iu.test(navigator.userAgent)) {
+    searchShortcutBadge.textContent = "Ctrl+K";
+  }
+
   document.addEventListener("keydown", (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-      const currentSearch = isAcquisitionActive() ? searchInput
-        : document.querySelector<HTMLInputElement>('#demoModuleMain:not([hidden]) input[type="search"]:not([hidden]):not(:disabled)');
+      const moduleSearch = !isAcquisitionActive()
+        ? document.querySelector<HTMLInputElement>('#demoModuleMain:not([hidden]) input[type="search"]:not([hidden]):not(:disabled)')
+        : null;
+      const headerSearchVisible = Boolean(
+        searchInput && !searchInput.disabled && !searchInput.closest("[hidden]")
+        && searchInput.offsetParent !== null
+      );
+      const currentSearch = moduleSearch ?? (headerSearchVisible ? searchInput : null);
       if (!currentSearch) return;
       event.preventDefault();
       currentSearch.focus();
+      currentSearch.select?.();
     }
   });
 

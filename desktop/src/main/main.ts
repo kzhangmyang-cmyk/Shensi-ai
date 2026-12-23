@@ -26,6 +26,7 @@ import { requestLocalInitialAccount } from './local-setup-window.ts';
 import { launchSingleInstanceApplication, keepApplicationAliveBetweenWindows } from "./main-bootstrap.ts";
 import { readDesktopBuildIdentity, readDevelopmentDesktopBuildIdentity } from "./desktop-build-identity.ts";
 import { createAppUpdateService, installedRelease } from "./app-update-service.ts";
+import { installVerifiedUpdate, resolveInstallCapability } from "./app-update-installer.ts";
 import { registerAppUpdateIpc } from "./app-update-ipc.ts";
 import { UPDATE_CHANNELS } from "../shared/app-update.ts";
 import { DesktopCentralApiClient } from "./desktop-central-api-client.ts";
@@ -170,6 +171,11 @@ async function main(runtime: RemoteDesktopRuntime, paths: AppPaths,
     diagnostic: value => logger.info('cfo.startup_greeting', value) }));
   const voiceIpc = registerCfoVoiceIpc({ localOrigin: renderer.origin, ipcMain, voice,
     authorizedSender: () => window?.webContents, authorize: voiceAuthority.authorize });
+  const installCapability = resolveInstallCapability({
+    platform: process.platform,
+    isPackaged: app.isPackaged,
+    execPath: process.execPath
+  });
   const updates = createAppUpdateService({
     installed: installedRelease({
       platform: process.platform,
@@ -177,6 +183,18 @@ async function main(runtime: RemoteDesktopRuntime, paths: AppPaths,
       buildManifestSha256
     }),
     directory: path.join(paths.userData, "updates"),
+    automaticInstallSupported: installCapability.automaticInstallSupported,
+    installMode: installCapability.installMode,
+    install: async ({ filePath, release }) => {
+      await installVerifiedUpdate({
+        filePath,
+        expectedBuildManifestSha256: release.buildManifestSha256,
+        platform: process.platform === "win32" ? "win32" : "darwin",
+        capability: installCapability,
+        quitApp: () => { setImmediate(() => app.quit()); },
+        openInstaller: async (target) => { await shell.openPath(target); }
+      });
+    },
     reveal: async (filePath) => { await shell.showItemInFolder(filePath); },
     onState: (state) => {
       const sender = window?.webContents;
@@ -186,6 +204,14 @@ async function main(runtime: RemoteDesktopRuntime, paths: AppPaths,
       sender.send(UPDATE_CHANNELS.changed, state);
     }
   });
+  const startupUpdateTimer = environment === "production"
+    ? setTimeout(() => { void updates.check({ silent: true }).catch(() => undefined); }, 5_000)
+    : null;
+  startupUpdateTimer?.unref();
+  const periodicUpdateTimer = environment === "production"
+    ? setInterval(() => { void updates.check({ silent: true }).catch(() => undefined); }, 6 * 60 * 60 * 1000)
+    : null;
+  periodicUpdateTimer?.unref();
   const updateIpc = registerAppUpdateIpc({
     localOrigin: renderer.origin,
     ipcMain,
@@ -268,6 +294,8 @@ async function main(runtime: RemoteDesktopRuntime, paths: AppPaths,
     if (cleaning) return;
     cleaning = true;
     clearInterval(xhsMonitor);
+    if (startupUpdateTimer) clearTimeout(startupUpdateTimer);
+    if (periodicUpdateTimer) clearInterval(periodicUpdateTimer);
     void updates.cancel().catch(() => undefined);
     councilReportIpc.dispose();
     enterpriseBrowserIpc.dispose();

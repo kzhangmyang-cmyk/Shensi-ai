@@ -90,10 +90,13 @@
       </div>
 
       <nav class="replica-nav" aria-label="自动营销系统导航">
+        <div class="replica-nav-group-label">工作台</div>
         <button type="button" data-replica-view="home" title="首页"><i class="ph ph-house" aria-hidden="true"></i><span>首页</span><i class="ph ph-caret-right replica-nav-caret" aria-hidden="true"></i></button>
         <button type="button" data-replica-view="dashboard" title="自动营销总览">
           <i class="ph ph-squares-four" aria-hidden="true"></i><span>自动营销总览</span><i class="ph ph-caret-right replica-nav-caret" aria-hidden="true"></i>
         </button>
+
+        <div class="replica-nav-group-label">获客与客户</div>
         <button type="button" class="active" data-replica-view="acquisition" title="获客中心">
           <i class="ph ph-crosshair" aria-hidden="true"></i><span>获客中心</span><i class="ph ph-caret-right replica-nav-caret" aria-hidden="true"></i>
         </button>
@@ -106,6 +109,8 @@
         <button type="button" data-replica-view="enterprise-query" title="企业查询">
           <i class="ph ph-buildings" aria-hidden="true"></i><span>企业查询</span><i class="ph ph-caret-right replica-nav-caret" aria-hidden="true"></i>
         </button>
+
+        <div class="replica-nav-group-label">AI 与决策</div>
         <button type="button" data-replica-view="agents" title="智能体中心">
           <i class="ph ph-robot" aria-hidden="true"></i><span>智能体中心</span><i class="ph ph-caret-right replica-nav-caret" aria-hidden="true"></i>
         </button>
@@ -115,28 +120,31 @@
         <button type="button" data-replica-view="decision-simulation" title="星盘决策模拟">
           <i class="ph ph-compass" aria-hidden="true"></i><span>星盘决策模拟</span><i class="ph ph-caret-right replica-nav-caret" aria-hidden="true"></i>
         </button>
+
+        <details class="replica-growth-nav" id="replicaGrowthNav" aria-label="增长经营真实模块">
+          <summary>
+            <span>增长与财务经营</span>
+            <small class="replica-growth-count">6</small>
+            <i class="ph ph-caret-down replica-growth-caret" aria-hidden="true"></i>
+          </summary>
+          <div class="replica-growth-links">
+            <a href="#growth/advisor" data-growth-nav data-growth-route="advisor"><i class="ph ph-sparkle" aria-hidden="true"></i><span>增长顾问</span></a>
+            <a href="#growth/catalog" data-growth-nav data-growth-route="catalog"><i class="ph ph-books" aria-hidden="true"></i><span>客户目录</span></a>
+            <a href="#growth/quotes" data-growth-nav data-growth-route="quote"><i class="ph ph-file-text" aria-hidden="true"></i><span>报价工作台</span></a>
+            <a href="#growth/finance" data-growth-nav data-growth-route="finance"><i class="ph ph-chart-line-up" aria-hidden="true"></i><span>财务经营</span></a>
+            <a href="#growth/roi" data-growth-nav data-growth-route="roi"><i class="ph ph-target" aria-hidden="true"></i><span>ROI 经营分析</span></a>
+            <a href="#financial-council" data-growth-nav data-growth-route="financial-council"><i class="ph ph-scales" aria-hidden="true"></i><span>财务委员会</span></a>
+          </div>
+        </details>
+
+        <div class="replica-nav-group-label">系统</div>
         <button type="button" data-replica-view="settings" title="设置中心">
           <i class="ph ph-gear-six" aria-hidden="true"></i><span>设置中心</span><i class="ph ph-caret-right replica-nav-caret" aria-hidden="true"></i>
         </button>
-        <div class="replica-growth-nav" aria-label="增长经营真实模块">
-          <span>增长经营 · 已接入</span>
-          <a href="#growth/advisor" data-growth-nav data-growth-route="advisor"><i class="ph ph-sparkle" aria-hidden="true"></i><span>增长顾问</span></a>
-          <a href="#growth/catalog" data-growth-nav data-growth-route="catalog"><i class="ph ph-books" aria-hidden="true"></i><span>客户目录</span></a>
-          <a href="#growth/quotes" data-growth-nav data-growth-route="quote"><i class="ph ph-file-text" aria-hidden="true"></i><span>报价工作台</span></a>
-          <a href="#growth/finance" data-growth-nav data-growth-route="finance"><i class="ph ph-chart-line-up" aria-hidden="true"></i><span>财务经营</span></a>
-          <a href="#growth/roi" data-growth-nav data-growth-route="roi"><i class="ph ph-target" aria-hidden="true"></i><span>ROI 经营分析</span></a>
-          <a href="#financial-council" data-growth-nav data-growth-route="financial-council"><i class="ph ph-scales" aria-hidden="true"></i><span>财务委员会</span></a>
-        </div>
       </nav>
 
       <div class="replica-sidebar-bottom">
         <button type="button" class="product-theme-toggle" data-theme-toggle aria-pressed="false">☀ 蓝白浅色</button>
-        <div class="replica-workspace">
-          <div class="replica-workspace-head"><span>桌面版本</span><i class="ph ph-plus" aria-hidden="true"></i></div>
-          <button type="button" class="replica-workspace-toggle">
-            <i class="ph ph-desktop-tower" aria-hidden="true"></i><span>Mac / Windows</span><i class="ph ph-caret-down" aria-hidden="true"></i>
-          </button>
-        </div>
         <button type="button" class="replica-user" id="replicaLogoutButton" aria-label="退出登录">
           <span class="replica-avatar">AD</span>
           <span><strong data-session-user-name>Admin</strong><small data-session-user-role>系统管理员</small></span>

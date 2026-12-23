@@ -2,12 +2,25 @@ import type { Enterprise } from "./model";
 import type { components } from "../generated/ai-acquisition";
 import { csrfFromCookie } from "../acquisition/csrf";
 export function createEnterpriseApi(fetcher: typeof fetch = fetch) {
-  async function request(path: string, body?: unknown, key?: string) {
+  async function request(path: string, body?: unknown, key?: string): Promise<any> {
     const response = await fetcher(path, { method: body ? "POST" : "GET", credentials: "same-origin",
       headers: { accept: "application/json", ...(body ? { "content-type": "application/json", "x-csrf-token": csrfFromCookie(document.cookie), "Idempotency-Key": key! } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}) });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || data.error?.message || `请求失败（${response.status}）`);
+    const raw = await response.text();
+    let data: Record<string, any> | null = null;
+    if (raw.trim()) {
+      try {
+        data = JSON.parse(raw) as Record<string, any>;
+      } catch {
+        data = null;
+      }
+    }
+    if (!response.ok) {
+      throw new Error(data?.message || data?.error?.message || `企业资料服务暂时不可用（HTTP ${response.status}）`);
+    }
+    if (!data || typeof data !== "object") {
+      throw new Error("企业资料服务响应异常，请稍后重试");
+    }
     return data;
   }
   return {

@@ -603,6 +603,13 @@ export function createAgentsController(
 
   function onHashChange(): void {
     if (disposed) return;
+    const rawHash = windowPort.location.hash;
+    const baseHash = rawHash.split("?", 1)[0];
+    if (options.demo) {
+      if (baseHash !== "#agents" && !parseAgentsHash(rawHash)) return;
+    } else if (!parseAgentsHash(rawHash) && baseHash !== "#agents") {
+      return;
+    }
     operationGeneration += 1;
     renderView();
   }

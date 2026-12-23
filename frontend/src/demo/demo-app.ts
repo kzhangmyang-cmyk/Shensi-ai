@@ -75,24 +75,33 @@ export function readConversationCaptureFixture(locationLike: Pick<Location, "hos
 
 export { renderDashboardView } from "./demo-dashboard-view";
 
-async function renderModule(module: DemoModule, state: DemoState, host: HTMLElement, inspector: HTMLElement): Promise<void> {
+async function renderModule(
+  module: DemoModule,
+  state: DemoState,
+  host: HTMLElement,
+  inspector: HTMLElement,
+  isCurrent: () => boolean = () => true
+): Promise<void> {
   if(module==='home'){
     inspector.replaceChildren();const scope=JSON.stringify(currentDemoStorageScope());
     const [{ mountHome }, { createAcquisitionApi }] = await Promise.all([
       import("../home/view"),
       import("../acquisition/runtime-api")
     ]);
+    if (!isCurrent()) return;
     mountHome(host,document.body.dataset.sessionMode==='real'?createAcquisitionApi():undefined,()=>JSON.stringify(currentDemoStorageScope())===scope);return;
   }
   if(module==='decision-simulation') {
     inspector.replaceChildren();
     const { mountDecisionSimulation } = await import("../decision-simulation/view");
+    if (!isCurrent()) return;
     mountDecisionSimulation(host);
     return;
   }
   if (module === "enterprise-query") {
     inspector.replaceChildren();
     const { mountEnterpriseQuery } = await import("../enterprise-query/view");
+    if (!isCurrent()) return;
     mountEnterpriseQuery(host);
     return;
   }
@@ -124,6 +133,12 @@ async function renderModule(module: DemoModule, state: DemoState, host: HTMLElem
         import("../growth/agents/real-controller"),
         import("../growth/agents/cfo-session-view")
       ]);
+      if (!isCurrent()) return;
+      const existingController = agentsDemoController as AgentsDemoController | null;
+      if (existingController) {
+        existingController.dispose();
+        agentsDemoController = null;
+      }
       agentsDemoController = authority === "real"
         ? createAgentsController({
             host,
@@ -137,6 +152,7 @@ async function renderModule(module: DemoModule, state: DemoState, host: HTMLElem
           })
         : createAgentsController({ host, demo: true });
     }
+    if (!isCurrent()) return;
     agentsDemoController.render();
     return;
   }
@@ -356,12 +372,15 @@ export function startDemoApp(): void {
       return;
     }
     const moduleName = router.current();
-    void renderModule(moduleName, store.getState(), host, inspector).then(async () => {
-      if (generation !== renderGeneration) return;
+    const isCurrent = () => generation === renderGeneration
+      && router.current() === moduleName
+      && !parseGrowthHash(window.location.hash);
+    void renderModule(moduleName, store.getState(), host, inspector, isCurrent).then(async () => {
+      if (!isCurrent()) return;
       completeAgentEntry();
       if (router.current() === "settings") {
         const { mountSettingsPage } = await import("../desktop/settings-page");
-        if (generation !== renderGeneration || router.current() !== "settings") return;
+        if (!isCurrent()) return;
         greetingSettings = mountSettingsPage(host, {
           voiceBridge: window.shensiCfoVoice,
           realtimeBridge: window.shensiCfoRealtime,

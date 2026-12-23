@@ -12,6 +12,7 @@ export function registerAppUpdateIpc(options: {
     getState(): PublicUpdateState;
     check(): Promise<PublicUpdateState>;
     download(): Promise<PublicUpdateState>;
+    install(): Promise<PublicUpdateState>;
     cancel(): Promise<PublicUpdateState>;
     retry(): Promise<PublicUpdateState>;
     reveal(): Promise<PublicUpdateState>;
@@ -19,7 +20,7 @@ export function registerAppUpdateIpc(options: {
 }): { dispose(): void } {
   const origin = new URL(options.localOrigin).origin;
   const channels = [UPDATE_CHANNELS.getState, UPDATE_CHANNELS.check, UPDATE_CHANNELS.download,
-    UPDATE_CHANNELS.cancel, UPDATE_CHANNELS.retry, UPDATE_CHANNELS.reveal];
+    UPDATE_CHANNELS.install, UPDATE_CHANNELS.cancel, UPDATE_CHANNELS.retry, UPDATE_CHANNELS.reveal];
   const authorize = (event: { senderFrame?: { url?: string } | null; sender?: unknown }) => {
     const sender = options.authorizedSender();
     let frameOrigin = "";
@@ -31,6 +32,7 @@ export function registerAppUpdateIpc(options: {
     [UPDATE_CHANNELS.getState]: () => options.service.getState(),
     [UPDATE_CHANNELS.check]: () => options.service.check(),
     [UPDATE_CHANNELS.download]: () => options.service.download(),
+    [UPDATE_CHANNELS.install]: () => options.service.install(),
     [UPDATE_CHANNELS.cancel]: () => options.service.cancel(),
     [UPDATE_CHANNELS.retry]: () => options.service.retry(),
     [UPDATE_CHANNELS.reveal]: () => options.service.reveal()

@@ -8303,3 +8303,379 @@ body[data-session-mode="real"] .replica-shell:not(.is-acquisition-route) .replic
     grid-column: 3;
   }
 }
+
+/* ==========================================================================
+   Shensi v0.3 Unified Navigation, Sidebar, Header & Compact View Refinements
+   ========================================================================== */
+
+.replica-nav-group-label {
+  padding: 10px 10px 3px;
+  color: var(--replica-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  user-select: none;
+}
+
+.replica-nav-group-label:first-child {
+  padding-top: 2px;
+}
+
+details.replica-growth-nav {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 0 2px;
+  border-top: 1px solid var(--replica-line-soft);
+}
+
+details.replica-growth-nav > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  color: var(--replica-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+details.replica-growth-nav > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.replica-growth-nav > summary:hover {
+  color: var(--replica-text);
+  background: var(--replica-surface-soft);
+}
+
+details.replica-growth-nav .replica-growth-count {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--replica-surface-soft);
+  color: var(--replica-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+details.replica-growth-nav .replica-growth-caret {
+  font-size: 12px;
+  transition: transform 160ms ease;
+}
+
+details.replica-growth-nav[open] .replica-growth-caret {
+  transform: rotate(180deg);
+}
+
+details.replica-growth-nav .replica-growth-links {
+  display: grid;
+  gap: 2px;
+  padding: 4px 2px 2px;
+}
+
+@media (min-width: 901px) {
+  .replica-shell .replica-sidebar,
+  .replica-shell.is-growth-route .replica-sidebar,
+  .replica-shell.is-dashboard-route .replica-sidebar,
+  .replica-shell.is-agents-route .replica-sidebar,
+  .replica-shell.is-acquisition-route .replica-sidebar,
+  .replica-shell:is(.is-conversations-route, .is-private-domain-route, .is-settings-route) .replica-sidebar {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+    height: 100%;
+    padding: 12px 10px 10px;
+  }
+
+  .replica-shell .replica-brand {
+    height: 40px;
+    padding: 0 8px 4px;
+    flex-shrink: 0;
+  }
+
+  .replica-shell .replica-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: start;
+    gap: 2px;
+    padding: 4px 2px 8px 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+
+  .replica-shell .replica-nav button {
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 13px;
+  }
+
+  .replica-shell .replica-growth-nav a {
+    min-height: 31px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  /* Pinned, never-crushed sidebar bottom footer across ALL routes */
+  .replica-shell .replica-sidebar-bottom,
+  .replica-shell.is-dashboard-route .replica-sidebar-bottom,
+  .replica-shell.is-agents-route .replica-sidebar-bottom,
+  .replica-shell.is-acquisition-route .replica-sidebar-bottom,
+  .replica-shell.is-growth-route .replica-sidebar-bottom,
+  .replica-shell:is(.is-conversations-route, .is-private-domain-route, .is-settings-route) .replica-sidebar-bottom {
+    flex-shrink: 0;
+    margin-top: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--replica-line-soft);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .replica-shell .replica-sidebar-bottom .product-theme-toggle {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 10px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .replica-shell .replica-sidebar-bottom .replica-app-update-entry {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    justify-self: stretch;
+    justify-content: flex-start;
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .replica-shell .replica-sidebar-bottom .replica-user,
+  .replica-shell.is-dashboard-route .replica-user,
+  .replica-shell.is-agents-route .replica-user,
+  .replica-shell.is-acquisition-route .replica-user,
+  .replica-shell.is-growth-route .replica-user,
+  .replica-shell:is(.is-conversations-route, .is-private-domain-route, .is-settings-route) .replica-user {
+    grid-column: 1;
+    grid-row: 3;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 8px;
+    border-radius: 10px;
+  }
+
+  .replica-shell .replica-sidebar-bottom:not(:has(.cfo-greeting-tools)) .replica-user {
+    grid-column: 1 / -1;
+  }
+
+  .replica-shell .replica-sidebar-bottom .cfo-greeting-tools {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  /* Keep top header cleanly single-row without wrapping action buttons */
+  .replica-shell.is-growth-route .replica-header {
+    display: grid;
+    grid-template-columns: minmax(150px, auto) minmax(200px, 1fr) max-content;
+    grid-template-rows: auto;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .replica-shell.is-growth-route .replica-header .replica-title {
+    min-width: 0;
+  }
+
+  .replica-shell.is-growth-route .replica-header .replica-header-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .replica-search {
+    min-width: 220px;
+    padding-right: 10px;
+  }
+
+  .replica-search input {
+    min-width: 0;
+  }
+
+  .replica-search kbd {
+    flex-shrink: 0;
+    margin-left: 6px;
+  }
+}
+
+/* Fix narrow-screen collapse so nav stays a clean compact top strip */
+@media (max-width: 900px) {
+  .replica-sidebar {
+    padding: 8px 10px;
+    overflow: hidden;
+  }
+
+  .replica-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px 0;
+  }
+
+  .replica-nav-group-label {
+    display: none;
+  }
+
+  .replica-nav button {
+    width: auto;
+    min-width: 42px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+    flex: 0 0 auto;
+  }
+
+  details.replica-growth-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 0 0 0 6px;
+    border-top: 0;
+    border-left: 1px solid var(--replica-line-soft);
+    flex: 0 0 auto;
+  }
+
+  details.replica-growth-nav > summary {
+    white-space: nowrap;
+    min-height: 36px;
+    padding: 0 10px;
+  }
+
+  details.replica-growth-nav .replica-growth-links {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+  }
+
+  details.replica-growth-nav a {
+    white-space: nowrap;
+    min-height: 36px;
+    padding: 0 10px;
+  }
+}
+
+/* Compact list density toggle in Acquisition */
+.replica-task-groups.is-compact-view .replica-task-row {
+  min-height: 36px;
+  padding-block: 6px;
+  font-size: 12px;
+}
+
+.replica-task-groups.is-compact-view .replica-task-group {
+  padding-block: 8px;
+}
+
+/* Update notification banner & dot badge */
+.replica-app-update-entry[data-update-available="true"] {
+  border-color: var(--replica-accent);
+  color: var(--replica-text);
+  position: relative;
+}
+
+.replica-app-update-entry[data-update-available="true"]::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--replica-accent);
+  box-shadow: 0 0 8px var(--replica-accent);
+}
+
+.replica-update-banner {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--replica-accent);
+  background: var(--appearance-bg-surface, #101614);
+  color: var(--appearance-text-primary, #f1f3f0);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+  font-size: 13px;
+}
+
+.replica-update-banner-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.replica-update-banner-copy strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.replica-update-banner-copy span {
+  font-size: 12px;
+  color: var(--replica-muted);
+}
+
+.replica-update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.replica-update-banner-actions button {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--replica-line);
+  background: transparent;
+  color: var(--replica-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.replica-update-banner-actions button.is-primary {
+  border-color: var(--replica-accent);
+  background: var(--replica-accent);
+  color: var(--replica-on-accent, #05160c);
+  font-weight: 650;
+}

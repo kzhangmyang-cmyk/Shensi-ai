@@ -25,6 +25,11 @@ export default defineConfig(({ mode }) => ({
   define: {
     __SHENSI_DESKTOP_BUILD__: JSON.stringify(mode === "desktop")
   },
+  optimizeDeps: {
+    esbuildOptions: {
+      target: "es2022"
+    }
+  },
   build: {
     target: "es2022",
     rollupOptions: {

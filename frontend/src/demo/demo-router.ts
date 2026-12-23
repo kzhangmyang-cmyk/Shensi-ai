@@ -146,56 +146,73 @@ export function createDemoRouter(initial: DemoModule = "agents"): DemoRouter {
     });
     const main = document.querySelector<HTMLElement>("#demoModuleMain");
     const inspector = document.querySelector<HTMLElement>("#demoModuleInspector");
-    if (main) main.hidden = !surface.mainVisible;
+    if (main) {
+      main.hidden = !surface.mainVisible;
+      if (!surface.mainVisible) main.replaceChildren();
+    }
     if (inspector) {
       inspector.hidden = !surface.inspectorVisible;
       if (!surface.inspectorVisible) inspector.replaceChildren();
     }
-    document.querySelector<HTMLElement>(".replica-shell")?.classList.toggle(
+    const shell = document.querySelector<HTMLElement>(".replica-shell");
+    shell?.classList.remove(
+      "is-growth-route",
+      "is-growth-advisor-route",
+      "is-growth-agents-route",
+      "is-growth-catalog-route",
+      "is-growth-quote-route",
+      "is-growth-finance-route",
+      "is-growth-roi-route",
+      "is-growth-financial-council-route"
+    );
+    shell?.classList.toggle(
       "is-single-pane-module",
       surface.mainVisible && !surface.inspectorVisible
     );
-    document.querySelector<HTMLElement>(".replica-shell")?.classList.toggle(
-      "is-dashboard-route",
-      module === "dashboard"
-    );
-    document.querySelector<HTMLElement>(".replica-shell")?.classList.toggle(
-      "is-agents-route",
-      module === "agents"
-    );
-    document.querySelector<HTMLElement>(".replica-shell")?.classList.toggle(
-      "is-acquisition-route",
-      module === "acquisition"
-    );
-    document.querySelector<HTMLElement>(".replica-shell")?.classList.toggle(
-      "is-conversations-route",
-      module === "conversations"
-    );
-    document.querySelector<HTMLElement>(".replica-shell")?.classList.toggle(
-      "is-private-domain-route",
-      module === "private-domain"
-    );
-    document.querySelector<HTMLElement>(".replica-shell")?.classList.toggle(
-      "is-settings-route",
-      module === "settings"
-    );
+    shell?.classList.toggle("is-dashboard-route", module === "dashboard");
+    shell?.classList.toggle("is-agents-route", module === "agents");
+    shell?.classList.toggle("is-acquisition-route", module === "acquisition");
+    shell?.classList.toggle("is-conversations-route", module === "conversations");
+    shell?.classList.toggle("is-private-domain-route", module === "private-domain");
+    shell?.classList.toggle("is-settings-route", module === "settings");
 
     document.querySelectorAll<HTMLElement>("[data-replica-view]").forEach((button) => {
-      button.classList.toggle("active", button.dataset.replicaView === module);
+      const isCurrent = button.dataset.replicaView === module;
+      button.classList.toggle("active", isCurrent);
+      if (isCurrent) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+    document.querySelectorAll<HTMLElement>("[data-growth-nav]").forEach((link) => {
+      link.classList.remove("active");
+      link.removeAttribute("aria-current");
     });
 
     const meta = moduleMetaForSession(module, document.body.dataset.sessionMode);
     const title = document.querySelector<HTMLElement>("#replicaHeaderTitle");
     const subtitle = document.querySelector<HTMLElement>("#replicaHeaderSubtitle");
     const search = document.querySelector<HTMLInputElement>("#replicaSearchInput");
+    const searchRegion = document.querySelector<HTMLElement>(".replica-search");
+    const actionButton = document.querySelector<HTMLButtonElement>("#replicaNewTaskButton");
     const action = document.querySelector<HTMLElement>("#replicaNewTaskButton span");
     const realAcquisition = acquisition
-      && document.querySelector<HTMLElement>(".replica-shell")?.dataset.acquisitionMode === "real";
+      && shell?.dataset.acquisitionMode === "real";
     if (title) title.textContent = meta.title;
     if (subtitle) subtitle.textContent = realAcquisition
       ? "真实抖音任务 · 公开搜索 · AI 研判 · 人工审核"
       : meta.subtitle;
-    if (search) search.placeholder = meta.searchPlaceholder;
+    if (search) {
+      search.placeholder = meta.searchPlaceholder;
+      search.setAttribute("aria-label", meta.searchPlaceholder);
+    }
+    const hideToolbarOnSettings = module === "settings";
+    if (searchRegion) {
+      searchRegion.hidden = hideToolbarOnSettings;
+      searchRegion.style.display = hideToolbarOnSettings ? "none" : "";
+    }
+    if (actionButton) {
+      actionButton.hidden = hideToolbarOnSettings;
+      actionButton.style.display = hideToolbarOnSettings ? "none" : "";
+    }
     if (action) action.textContent = realAcquisition ? "新建抖音采集计划" : meta.primaryAction;
   }
 

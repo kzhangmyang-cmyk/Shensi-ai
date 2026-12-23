@@ -4,6 +4,7 @@ export interface AppUpdateBridge {
   getState(): Promise<PublicUpdateState>;
   check(): Promise<PublicUpdateState>;
   download(): Promise<PublicUpdateState>;
+  install(): Promise<PublicUpdateState>;
   cancel(): Promise<PublicUpdateState>;
   retry(): Promise<PublicUpdateState>;
   reveal(): Promise<PublicUpdateState>;
@@ -23,12 +24,14 @@ export function exposeAppUpdateApi(input: {
     getState: () => invoke(UPDATE_CHANNELS.getState),
     check: () => invoke(UPDATE_CHANNELS.check),
     download: () => invoke(UPDATE_CHANNELS.download),
+    install: () => invoke(UPDATE_CHANNELS.install),
     cancel: () => invoke(UPDATE_CHANNELS.cancel),
     retry: () => invoke(UPDATE_CHANNELS.retry),
     reveal: () => invoke(UPDATE_CHANNELS.reveal),
     onChange(listener) {
       const callback = (_event: unknown, value: unknown) => {
-        if (value && typeof value === "object" && (value as { automaticInstallSupported?: unknown }).automaticInstallSupported === false)
+        if (value && typeof value === "object"
+          && typeof (value as { automaticInstallSupported?: unknown }).automaticInstallSupported === "boolean")
           listener(value as PublicUpdateState);
       };
       input.ipcRenderer.on(UPDATE_CHANNELS.changed, callback);

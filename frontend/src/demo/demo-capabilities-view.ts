@@ -114,12 +114,13 @@ function renderSettings(): string {
           <article class="real-settings-row real-settings-voice-row"><i class="ph ph-microphone" aria-hidden="true"></i><div><b>实时语音服务</b><span>连续对话、插话打断与经营总管语音回复</span></div><dl class="real-settings-voice-meta"><div><dt>提供商</dt><dd>百炼</dd></div><div><dt>状态</dt><dd data-settings-status="voice">正在读取…</dd></div></dl><button type="button" data-settings-voice-check aria-label="检测实时语音连接">连接检测</button><button type="button" data-settings-voice-configure>配置</button></article>
           <article id="settings-greeting" class="real-settings-row real-settings-greeting-row" aria-label="启动问候" tabindex="-1"><i class="ph ph-chat-circle-dots" aria-hidden="true"></i><div><b>启动问候</b><span>进入应用后播放一句自然问候，可随时停止</span></div><em data-greeting-preference-status>正在读取本机偏好</em><label class="real-settings-switch"><input type="checkbox" data-greeting-enabled><span data-greeting-enabled-label>启动问候</span></label></article>
           <article class="real-settings-row real-settings-voice-choice-row"><i class="ph ph-waveform" aria-hidden="true"></i><div><b>音色选择</b><span>Ethan 男声 / Tina 女声，由百炼实时语音生成并缓存在本机</span></div><div class="real-settings-segmented" role="group" aria-label="启动问候音色"><button type="button" data-greeting-voice="male" aria-pressed="false">男声</button><button type="button" data-greeting-voice="female" aria-pressed="false">女声</button></div><button type="button" data-greeting-preview>试听</button></article>
-          <article class="real-settings-row real-settings-random-row"><i class="ph ph-shuffle" aria-hidden="true"></i><div><b>问候方式</b><span>随机问候会从已审核的三句文案中选择</span></div><em>当前 Mac</em><label class="real-settings-switch"><input type="checkbox" data-greeting-random><span>随机问候</span></label></article>
+          <article class="real-settings-row real-settings-random-row"><i class="ph ph-shuffle" aria-hidden="true"></i><div><b>问候方式</b><span>随机问候会从已审核的三句文案中选择</span></div><em>当前设备</em><label class="real-settings-switch"><input type="checkbox" data-greeting-random><span>随机问候</span></label></article>
           <article class="real-settings-row real-settings-example"><i class="ph ph-quotes" aria-hidden="true"></i><div><b>示例</b><span>老板，你来啦。今天咱们先忙点什么？</span></div></article>
         </section>
         <section id="settings-account" class="demo-panel real-settings-section" aria-label="账号与工作区" tabindex="-1">
-          <header><h3>账号与工作区</h3><span>当前登录会话隔离</span></header>
+          <header><h3>账号与工作区</h3><span>当前登录会话隔离与软件更新</span></header>
           <article class="real-settings-row real-settings-account-row"><i class="ph ph-desktop-tower" aria-hidden="true"></i><div><b>当前设备</b><span>业务数据与当前登录账号、工作区保持隔离</span></div><em>本机设置</em><span class="demo-settings-location">设备级</span></article>
+          <article class="real-settings-row real-settings-update-row"><i class="ph ph-download-simple" aria-hidden="true"></i><div><b>桌面软件更新</b><span>支持软件内自动检测、校验并一键更新重启，无需去官网重新下载</span></div><em data-settings-app-version>桌面端可用</em><button type="button" data-settings-check-update>检查更新</button></article>
         </section>
       </div>
       </div>
